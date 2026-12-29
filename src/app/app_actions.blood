@@ -348,6 +348,10 @@ priv fn app_enter_mode(mut st: LauncherState, mut vs: LauncherViewState, host: H
         }
     }
     app_back_finish_enter(mut st, mut vs, host)
+    if st.mode is ViewMode.Timers {
+        st.selected = st.live.timers.selected
+        st.scroll_y = timers_reveal_scroll(0.0, st.live.timers.items.len(), st.live.timers.selected)
+    }
 }
 
 priv fn app_hide(mut st: LauncherState, host: HostHandle) needs { AppServices, std.sys.Clock } {
@@ -441,7 +445,7 @@ priv fn app_open_actions(mut st: LauncherState, host: HostHandle) needs { AppSer
                 }
                 if st.platform.is_linux() {
                     out.retain(|a: RowAction| -> bool {
-                        !(a.kind is RowActionKind.OpenWith | RowActionKind.QuickLook | RowActionKind.UninstallApp | RowActionKind.ConfigureHotkey | RowActionKind.ClearHotkey)
+                        !(a.kind is RowActionKind.OpenWith | RowActionKind.QuickLook | RowActionKind.UninstallApp)
                     })
                     for i: u64 in 0..out.len() {
                         if out[i].kind is RowActionKind.RevealInFinder {

@@ -829,7 +829,7 @@ fn icon_fs(in: GlyphVOut) -> @location(0) vec4<f32> {
     if (in.color.a > 0.001) {
         return in.color * (tex.a * edge_a);
     }
-    return tex * edge_a;
+    return tex * (edge_a * (1.0 + in.color.a));
 }
 
 // --- 9-tap separable Gaussian blur & QUAD_FROST overlay composite ---

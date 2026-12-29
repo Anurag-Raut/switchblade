@@ -1,30 +1,27 @@
-/// The workspace grid shown by `ViewMode.Windows` on Hyprland while the query is blank: ten tiles,
-/// each with a small picture of its workspace and the windows on it. Typing filters every window.
+/// The start screen's workspace grid on Hyprland: ten tiles under the search box, each a small live
+/// picture of its workspace. Typing springs the panel open and cross-fades the grid to results.
 namespace switchblade
 
 priv const WORKSPACE_COUNT: u64 = 10
 priv const WORKSPACE_COLS: u64 = 5
-priv const WORKSPACE_GAP: f32 = 8.0
-/// 5 × 138.8 + 4 × 8 = 726, flush with the panel's outer insets.
-priv const WORKSPACE_TILE_W: f32 = 138.8
-priv const WORKSPACE_TILE_H: f32 = 172.0
-priv const WORKSPACE_PAD: f32 = 7.0
-priv const WORKSPACE_HEAD_H: f32 = 20.0
+priv const WORKSPACE_GAP: f32 = 6.0
+/// 5 × 140.4 + 4 × 6 = 726, flush with the panel's outer insets.
+priv const WORKSPACE_TILE_W: f32 = 140.4
+priv const WORKSPACE_TILE_H: f32 = 104.0
+priv const WORKSPACE_PAD: f32 = 5.0
 /// 16:9 inside the padded tile width.
-priv const WORKSPACE_MAP_H: f32 = 70.2
-priv const WORKSPACE_LINE_H: f32 = 20.0
-priv const WORKSPACE_LINES: u64 = 3
+priv const WORKSPACE_MAP_H: f32 = 73.4
+priv const WORKSPACE_ICONS: u64 = 5
+priv const WORKSPACE_HOME_H: f32 = LIST_TOP + WORKSPACE_TILE_H * 2.0 + WORKSPACE_GAP + INSET_OUTER
 
-@budget(max_heap_allocs: 0)
-priv fn workspace_grid_viewport() -> ListViewport {
-    ListViewport.standard_ex(LIST_TOP, WORKSPACE_COUNT / WORKSPACE_COLS, row_h: WORKSPACE_TILE_H + WORKSPACE_GAP, tail_gap: WORKSPACE_GAP)
-}
+priv const WORKSPACE_HOME_TRACK_ID: u64 = 2011
+priv const WORKSPACE_SEL_TRACK_ID: u64 = 2012
+priv const WORKSPACE_HOME_SPRING: Spring = Spring { duration: 0.26, bounce: 0.0 }
+priv const WORKSPACE_SEL_SPRING: Spring = Spring { duration: 0.18, bounce: 0.0 }
+/// How far the grid lifts toward the search box as it fades out.
+priv const WORKSPACE_LIFT: f32 = 10.0
 
-priv fn workspace_grid_open(w: WindowsState, query: str) -> bool {
-    w.has_workspaces && !w.layout_ed.open && std.text.trim(query).len() == 0
-}
-
-/// The tile selected when the grid opens: the current workspace.
+/// The tile selected when the start screen opens: the current workspace.
 @budget(max_heap_allocs: 0)
 priv fn workspace_grid_start(w: WindowsState) -> u64 {
     if w.active_workspace >= 1 && w.active_workspace <= WORKSPACE_COUNT { w.active_workspace - 1 } else { 0 }
@@ -42,7 +39,7 @@ priv fn workspace_tile_rect(i: u64) -> ui.Rect {
 
 @budget(max_heap_allocs: 0)
 priv fn workspace_map_rect(tile: ui.Rect) -> ui.Rect {
-    ui.Rect { x: tile.x + WORKSPACE_PAD, y: tile.y + WORKSPACE_PAD + WORKSPACE_HEAD_H, w: tile.w - WORKSPACE_PAD * 2.0, h: WORKSPACE_MAP_H }
+    ui.Rect { x: tile.x + WORKSPACE_PAD, y: tile.y + WORKSPACE_PAD, w: tile.w - WORKSPACE_PAD * 2.0, h: WORKSPACE_MAP_H }
 }
 
 /// Where a window sits inside its workspace picture.
@@ -53,11 +50,6 @@ priv fn workspace_window_rect(map: ui.Rect, place: ui.Rect) -> ui.Rect {
     let x1 = std.num.clamp(place.right(), x0, 1.0)
     let y1 = std.num.clamp(place.bottom(), y0, 1.0)
     ui.Rect { x: map.x + map.w * x0, y: map.y + map.h * y0, w: map.w * (x1 - x0), h: map.h * (y1 - y0) }
-}
-
-@budget(max_heap_allocs: 0)
-priv fn workspace_line_rect(tile: ui.Rect, line: u64) -> ui.Rect {
-    ui.Rect { x: tile.x + WORKSPACE_PAD, y: tile.y + WORKSPACE_PAD + WORKSPACE_HEAD_H + WORKSPACE_MAP_H + 6.0 + line.to_f32() * WORKSPACE_LINE_H, w: tile.w - WORKSPACE_PAD * 2.0, h: WORKSPACE_LINE_H }
 }
 
 /// Indices into `w.items` of the windows on workspace `id`, most recently used first.
@@ -76,15 +68,10 @@ priv fn hit_test_workspace(px: f32, py: f32) -> Option<u64> {
     } else { Option<u64>.None }
 }
 
-/// The window under the pointer on workspace tile `i`: its name line first, then its picture.
+/// The window under the pointer in the picture on workspace tile `i`.
 priv fn hit_test_workspace_window(w: WindowsState, i: u64, px: f32, py: f32) -> Option<u64> {
-    let tile = workspace_tile_rect(i)
-    let ixs = workspace_window_ixs(w, i + 1)
-    for line: u64 in 0..std.num.min(ixs.len(), WORKSPACE_LINES) {
-        if hit_test_rect(workspace_line_rect(tile, line), 0.0, px, py) { return .Some(ixs[line]) }
-    }
-    let map = workspace_map_rect(tile)
-    for ix in ixs {
+    let map = workspace_map_rect(workspace_tile_rect(i))
+    for ix in workspace_window_ixs(w, i + 1) {
         if !w.items[ix].hidden_app && hit_test_rect(workspace_window_rect(map, w.items[ix].place), 0.0, px, py) { return .Some(ix) }
     }
     .None
@@ -137,28 +124,41 @@ priv fn workspace_windows(snap: WinLinuxSnapshot, apps: Vec<AppRecord>) -> Vec<O
     out
 }
 
+/// Read windows and workspaces for the start screen, and queue fresh window pictures.
+priv fn app_workspaces_refresh(mut st: LauncherState, host: HostHandle) needs { AppServices, std.sys.Clock } {
+    if !std.os.linux() || !st.is_live() { return () }
+    windows_refresh(mut st.live.windows, host, st.run_mode(), "", now_epoch_s(), st.catalog.cat.apps)
+    st.live.windows.tile = workspace_grid_start(st.live.windows)
+}
+
+/// The panel holds the keyboard while it shows, so it hides before Hyprland moves the focus.
 priv fn app_workspace_show(mut st: LauncherState, host: HostHandle, i: u64, now_ns: u64) needs { AppServices, std.sys.Clock } {
-    if host_workspace_focus(host, i + 1) { app_hide(mut st, host) } else { app_set_toast(mut st, "Couldn't switch workspace", now_ns) }
+    app_hide(mut st, host)
+    if !host_workspace_focus(host, i + 1) { app_notify_hud(mut st, host, "Couldn't switch workspace", AUDIO_TOAST_TTL_MS, now_ns) }
 }
 
-priv fn app_workspace_grid_key(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
-    if mods.only_cmd() && key == 'r' {
-        app_exec_window_action(mut st, host, RowActionKind.WinRefresh, now_ns)
-    } else if key == KEY_RETURN {
-        app_workspace_show(mut st, host, st.selected, now_ns)
-    } else {
-        let lv = workspace_grid_viewport()
-        let next = step_grid_index(st.selected, WORKSPACE_COUNT, WORKSPACE_COLS, 0, 2, key, mods)
-        app_move_selection(mut st, mut vs, lv, next, next / WORKSPACE_COLS, now_ns)
+/// Arrow keys move through the grid and Return opens a workspace. False when Root should take the key.
+priv fn app_workspace_key(mut st: LauncherState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) -> bool needs { AppServices, std.sys.Clock } {
+    let cur = st.live.windows.tile
+    if key == KEY_RETURN {
+        app_workspace_show(mut st, host, cur, now_ns)
+        return true
     }
+    let next = step_grid_index(cur, WORKSPACE_COUNT, WORKSPACE_COLS, 0, 2, key, mods)
+    if next != cur {
+        st.live.windows.tile = next
+        st.dirty = true
+    }
+    key == KEY_LEFT || key == KEY_RIGHT || (NavStep.for_key(key, mods) is .Some)
 }
 
-/// A click on a window focuses it; a click elsewhere on a tile shows that workspace.
-priv fn app_workspace_grid_click(mut st: LauncherState, host: HostHandle, px: f32, py: f32, now_ns: u64) needs { AppServices, std.sys.Clock } {
+/// A click on a window focuses it; a click elsewhere on a tile opens that workspace.
+priv fn app_workspace_click(mut st: LauncherState, host: HostHandle, px: f32, py: f32, now_ns: u64) needs { AppServices, std.sys.Clock } {
     let i = hit_test_workspace(px, py) ?? return ()
     if hit_test_workspace_window(st.live.windows, i, px, py) is .Some(ix) {
         let win = st.live.windows.items[ix].clone()
-        if host_window_focus(host, win.wid, win.pid) { app_hide(mut st, host) } else { app_set_toast(mut st, "Couldn't focus window", now_ns) }
+        app_hide(mut st, host)
+        if !host_window_focus(host, win.wid, win.pid) { app_notify_hud(mut st, host, "Couldn't focus window", AUDIO_TOAST_TTL_MS, now_ns) }
     } else {
         app_workspace_show(mut st, host, i, now_ns)
     }
@@ -178,47 +178,58 @@ priv fn workspace_emit_window(mut vs: LauncherViewState, w: WindowsState, win: O
     view_emit_icon(mut vs, ui.Rect { x: r.x + (r.w - s) * 0.5, y: r.y + (r.h - s) * 0.5, w: s, h: s }, clip, win.app_path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
 }
 
-priv fn workspace_emit_tile(mut vs: LauncherViewState, glass: GlassConfig, w: WindowsState, i: u64, selected: bool, actions_open: bool, clip: ui.Rect) {
-    let tile = workspace_tile_rect(i)
+priv fn workspace_emit_tile(mut vs: LauncherViewState, w: WindowsState, i: u64, tile: ui.Rect, selected: bool, actions_open: bool, clip: ui.Rect) {
     let active = w.active_workspace == i + 1
-    if selected {
-        view_box(mut vs, tile, clip, RADIUS_INNER, RULE_W, view_glass_themed(vs.th, GlassTone.Control), view_glass_themed(vs.th, GlassTone.ControlRim))
-        view_emit_selection_surface(mut vs, glass, tile, RADIUS_INNER, clip)
-    } else {
-        view_fill(mut vs, tile, clip, RADIUS_INNER, view_glass_themed(vs.th, GlassTone.Tile))
-        if view_is_hovered(vs, RowHoverCheck { row: i, selected, actions_open }) { view_emit_hover_surface(mut vs, tile, RADIUS_INNER, clip) }
-    }
-    let ixs = workspace_window_ixs(w, i + 1)
-    let head = ui.Rect { x: tile.x + WORKSPACE_PAD + 2.0, y: tile.y + WORKSPACE_PAD - 1.0, w: tile.w - WORKSPACE_PAD * 2.0 - 4.0, h: 18.0 }
-    let ink = if active { Ink.Accent } else if ixs.len() > 0 || selected { Ink.Title } else { Ink.Faint }
-    view_ink_text(mut vs, head, clip, "${i + 1}", TYPE_LABEL, 2, 0, ink, State.Rest)
-    if active { view_ink_text(mut vs, head, clip, "Current", TYPE_MICRO, 1, 2, Ink.Accent, State.Rest) }
-
+    if view_is_hovered(vs, RowHoverCheck { row: i, selected, actions_open }) { view_emit_hover_surface(mut vs, tile, RADIUS_INNER, clip) }
     let map = workspace_map_rect(tile)
-    view_fill(mut vs, map, clip, 4.0, view_glass_themed(vs.th, GlassTone.Control))
+    let ixs = workspace_window_ixs(w, i + 1)
+    let rim = if active { vs.th.ink_color(Ink.Accent, State.Rest, 0.75) } else { view_glass_themed(vs.th, GlassTone.Hairline) }
+    view_box(mut vs, map.inset(-1.0), clip, 6.0, RULE_W, view_glass_themed(vs.th, GlassTone.Card), rim)
     for k: u64 in 0..ixs.len() {
         let win = w.items[ixs[ixs.len() - 1 - k]]
         if !win.hidden_app { workspace_emit_window(mut vs, w, win, map, clip) }
     }
-    if ixs.len() == 0 {
-        view_ink_text(mut vs, workspace_line_rect(tile, 0).offset(2.0, 0.0), clip, "Empty", TYPE_CHIP, 0, 0, Ink.Faint, State.Rest)
-        return ()
-    }
-    let lines = std.num.min(ixs.len(), WORKSPACE_LINES)
-    for line: u64 in 0..lines {
-        let r = workspace_line_rect(tile, line)
-        if line + 1 == lines && ixs.len() > WORKSPACE_LINES {
-            view_ink_text(mut vs, r.offset(2.0, 1.0), clip, "+${ixs.len() - line} more", TYPE_CHIP, 0, 0, Ink.Faint, State.Rest)
-            break ()
-        }
-        let win = w.items[ixs[line]]
-        view_emit_icon(mut vs, ui.Rect { x: r.x + 1.0, y: r.y + 2.0, w: 15.0, h: 15.0 }, clip, win.app_path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
-        view_ink_text(mut vs, ui.Rect { x: r.x + 21.0, y: r.y + 1.0, w: r.w - 21.0, h: 17.0 }, clip, win.app, TYPE_CHIP, 0, 0, if selected { Ink.Text } else { Ink.Quiet }, State.Rest)
+    let cap = ui.Rect { x: tile.x + WORKSPACE_PAD + 3.0, y: map.bottom() + 4.0, w: tile.w - WORKSPACE_PAD * 2.0 - 6.0, h: 17.0 }
+    let ink = if active { Ink.Accent } else if selected || ixs.len() > 0 { Ink.Text } else { Ink.Faint }
+    view_ink_text(mut vs, cap, clip, "${i + 1}", TYPE_CHIP, if active || selected { 2 } else { 1 }, 0, ink, State.Rest)
+    let n = std.num.min(ixs.len(), WORKSPACE_ICONS)
+    for k: u64 in 0..n {
+        let x = cap.right() - (n - k).to_f32() * 18.0 + 3.0
+        view_emit_icon(mut vs, ui.Rect { x, y: cap.y + 1.0, w: 15.0, h: 15.0 }, clip, w.items[ixs[k]].app_path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
     }
 }
 
-priv fn render_workspace_grid(mut vs: LauncherViewState, glass: GlassConfig, w: WindowsState, selected: u64, options: FrameOptions, actions: ActionsMenuState, toast: str, full_clip: ui.Rect) needs { TextMeasure } {
-    view_emit_counted_header(mut vs, "", 0.0, "Search open windows…", w.items.len(), SearchInputOptions { sel_all: options.query_sel_all, hide_caret: actions.open }, full_clip)
-    for i: u64 in 0..WORKSPACE_COUNT { workspace_emit_tile(mut vs, glass, w, i, i == selected, actions.open, full_clip) }
-    view_emit_footer(mut vs, FooterLeft { symbol: "macwindow", label: "Workspaces" }, toast, [FooterHint { label: "Go to Workspace", keys: ["↵"], primary: true }, footer_actions_hint()], full_clip)
+/// Spring between the start screen (1) and results (0): `(progress, moving)`.
+priv fn view_drive_workspace_home(mut vs: LauncherViewState, home: bool, t_ns: u64) -> (f32, bool) {
+    let target: f32 = if home { 1.0 } else { 0.0 }
+    if vs.frame_snap { return (target, false) }
+    let (p, moving) = Tracks.drive(mut vs.fx, id_of(WORKSPACE_HOME_TRACK_ID), TrackProp.Alpha, WORKSPACE_HOME_SPRING, target, target, t_ns.to_f64() / 1000000000.0, 0.004)
+    (clamp_unit(p), moving)
+}
+
+/// Draw the grid at transition progress `p`; true while the selection is still gliding.
+priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, glass: GlassConfig, p: f32, actions_open: bool, clip: ui.Rect, t_ns: u64) -> bool {
+    let alpha = clamp_unit((p - 0.25) / 0.75)
+    if alpha <= 0.01 { return false }
+    let base_fade = vs.fade
+    vs.fade = base_fade * alpha
+    let dy = -(1.0 - p) * WORKSPACE_LIFT
+    let w = st.live.windows
+    let target = workspace_tile_rect(w.tile)
+    let sel = target
+    let moving = false
+    if !vs.frame_snap {
+        let t_s = t_ns.to_f64() / 1000000000.0
+        let id = id_of(WORKSPACE_SEL_TRACK_ID)
+        let (x, mx) = Tracks.drive(mut vs.fx, id, TrackProp.SheetY, WORKSPACE_SEL_SPRING, target.x, target.x, t_s, 0.05)
+        let (y, my) = Tracks.drive(mut vs.fx, id, TrackProp.PosY, WORKSPACE_SEL_SPRING, target.y, target.y, t_s, 0.05)
+        sel = ui.Rect { x, y, ..target }
+        moving = mx || my
+    }
+    view_emit_selection_surface(mut vs, glass, sel.offset(0.0, dy), RADIUS_INNER, clip)
+    for i: u64 in 0..WORKSPACE_COUNT {
+        workspace_emit_tile(mut vs, w, i, workspace_tile_rect(i).offset(0.0, dy), i == w.tile, actions_open, clip)
+    }
+    vs.fade = base_fade
+    moving
 }

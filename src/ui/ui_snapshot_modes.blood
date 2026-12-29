@@ -215,6 +215,12 @@ priv fn ui_emit_mode_elements(
     }
     match st.mode {
         ViewMode.Root => {
+            if workspace_home(st) {
+                for i: u64 in 0..WORKSPACE_COUNT {
+                    els.push(UiElement.list_row(i, "Workspace ${i + 1}", workspace_tile_rect(i), crisp_vp, i == st.live.windows.tile, vs.hover_row, ref_id: "workspace:${i + 1}", value: "${workspace_window_ixs(st.live.windows, i + 1).len()}", checked: .Some(st.live.windows.active_workspace == i + 1)))
+                }
+                return ()
+            }
             if st.input.active_arg is .Some(StagedRootArg.CreateEvent { preview, .. }) {
                 ui_emit_calendar_preview(preview, st, redact_clip, vs, mut els)
                 return ()
@@ -538,11 +544,7 @@ priv fn ui_emit_mode_elements(
             }
         }
         ViewMode.Storage => ui_emit_storage(st, vs, crisp_vp, mut els)
-        ViewMode.Windows => if win_layout_editor_open(st) { ui_emit_win_layout_editor(st.live.windows.layout_ed, mut els) } else if workspace_grid_open(st.live.windows, st.query) {
-            for i: u64 in 0..WORKSPACE_COUNT {
-                els.push(UiElement.list_row(i, "Workspace ${i + 1}", workspace_tile_rect(i), crisp_vp, i == st.selected, vs.hover_row, value: "${workspace_window_ixs(st.live.windows, i + 1).len()}", checked: .Some(st.live.windows.active_workspace == i + 1)))
-            }
-        } else {
+        ViewMode.Windows => if win_layout_editor_open(st) { ui_emit_win_layout_editor(st.live.windows.layout_ed, mut els) } else {
             let lv = windows_list_viewport(st.live.windows.filtered.len())
             for i: u64 in 0..st.live.windows.filtered.len() {
                 let w = st.live.windows.items[st.live.windows.filtered[i]]

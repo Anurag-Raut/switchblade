@@ -315,6 +315,8 @@ priv fn app_handle_mouse_down(mut st: LauncherState, mut vs: LauncherViewState, 
                     st.panel.glass = next_g
                     host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
                     st.dirty = true
+                } else if workspace_home(st) {
+                    app_workspace_click(mut st, host, px, py, now_ns)
                 } else if app_hit_root_widget(st, px, py) is .Some(wi) {
                     let aw = st.live.root_widgets[wi]
                     let card_r = root_widget_card_rect(wi, st.live.root_widgets.len(), root_widgets_wide_first(st.live.root_widgets), root_widget_y(st.scroll_y))

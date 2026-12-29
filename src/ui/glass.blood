@@ -414,7 +414,7 @@ pub fn GlassConfig.for_preset_in(preset: GlassPreset, theme: Theme) -> GlassConf
         GlassPreset.Dusk => GlassConfig { preset },
         GlassPreset.Obsidian => glass_tier(preset, false, 12, 248, (0.86, 0.58), 0.88, 0.64, 0.077),
         GlassPreset.Carbon => glass_tier(preset, false, 10, 236, (0.91, 0.66), 0.92, 0.74, 0.044),
-        GlassPreset.Solid => glass_tier(preset, false, 10, 236, (0.98, 0.90), 0.96, 0.74, 0.038),
+        GlassPreset.Solid => GlassConfig { fill_r: 21, fill_g: 24, fill_b: 29, pill_fill: 0.030, ..glass_tier(preset, false, 24, 236, (1.0, 1.0), 0.96, 0.74, 0.085) },
         _ => GlassConfig { preset },
     }
 }

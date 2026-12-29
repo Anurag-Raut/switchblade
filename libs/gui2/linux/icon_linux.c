@@ -567,11 +567,12 @@ uint32_t gui2_linux_icon_shape_runs(
 
         GlyphInst *g = &out_insts[in_n++];
         g->pos = (blood_f32x2){ roundf(ir->rect[0] * scale), roundf(ir->rect[1] * scale) };
-        // Full-color icons pass color.a == 0 so icon_fs uses raw BGRA; SF Symbols pass tinted P3 premul!
+        // Full-color icons pass color.a = opacity - 1 (zero or less) so icon_fs uses raw BGRA; SF Symbols pass tinted P3 premul!
         if (base_kind == GUI2_ICON_SF_SYMBOL) {
             g->color = rgba8_to_p3_premul(ir->rgba);
         } else {
-            g->color = (blood_f16x4){ 0, 0, 0, 0 };
+            float opacity = ir->rgba[3] == 0u ? 1.0f : (float)ir->rgba[3] / 255.0f;
+            g->color = (blood_f16x4){ 0, 0, 0, (_Float16)(opacity - 1.0f) };
         }
         if (base_kind == GUI2_ICON_THUMB) {
             g->size = (blood_f16x2){ (_Float16)(ir->rect[2] * scale), (_Float16)(ir->rect[3] * scale) };

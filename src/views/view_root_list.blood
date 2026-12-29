@@ -110,7 +110,7 @@ priv const COMPACT_BOTTOM_PAD: f32 = 10.0
 /// and the user has not explicitly pressed ↓ to expand the full list.
 @budget(max_heap_allocs: 0)
 priv fn focused_compact(st: LauncherState) -> bool {
-    st.overrides.labs_focused_search
+    (st.overrides.labs_focused_search || st.live.windows.has_workspaces)
         && (st.mode is ViewMode.Root)
         && st.query.len() == 0
         && (st.scope is SearchScope.Root)
@@ -119,6 +119,12 @@ priv fn focused_compact(st: LauncherState) -> bool {
         && (st.overlay.card is PanelCard.None)
         && !st.panel.knobs_open
         && !st.panel.labs_root_expanded
+}
+
+/// True on the start screen: the search box over the workspace grid, until a query is typed.
+@budget(max_heap_allocs: 0)
+priv fn workspace_home(st: LauncherState) -> bool {
+    st.live.windows.has_workspaces && focused_compact(st)
 }
 
 /// Number of leading pinned rows shown in Focused Search compact mode (capped at `COMPACT_MAX_PINS`).
@@ -150,7 +156,9 @@ priv fn focused_compact_height(has_widgets: bool, pinned_n: u64) -> f32 {
 /// Target panel height for the active launcher state: compact in Focused Search rest, else `PANEL_H`.
 @budget(max_heap_allocs: 0)
 priv fn app_target_panel_height(st: LauncherState) -> f32 {
-    if focused_compact(st) {
+    if workspace_home(st) {
+        WORKSPACE_HOME_H
+    } else if focused_compact(st) {
         focused_compact_height(st.live.root_widgets.len() > 0, focused_compact_pin_count(st.rows))
     } else {
         PANEL_H
@@ -193,7 +201,7 @@ priv fn root_row_show_subtitle(row: DisplayRow, hide_row_types: bool) -> bool {
 /// Search rest, or under the widget strip when it shows, grouped on empty Root and in a Root search.
 priv fn root_viewport(st: LauncherState) -> ListViewport {
     if focused_compact(st) {
-        let pins = focused_compact_pin_count(st.rows)
+        let pins = if st.live.windows.has_workspaces { 0 } else { focused_compact_pin_count(st.rows) }
         let lv = root_list_viewport_ex(pins, st.live.root_widgets.len() > 0)
         lv.h = lv.content_h()
         lv

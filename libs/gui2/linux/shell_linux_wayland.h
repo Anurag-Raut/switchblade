@@ -121,7 +121,7 @@ static bool sb_sh_wl_backdrop_create(LinuxShell *s) {
 static void sb_sh_wl_layer_cfg(
     void *d, struct sb_zwlr_layer_surface_v1 *ls, uint32_t serial, uint32_t w, uint32_t h
 ) {
-    // The launcher is unanchored (centered) and owns its logical size (including compact-panel
+    // The launcher hangs from the top centre and owns its logical size (including compact-panel
     // height transitions), so ack the configure without letting stale echoes clobber w_pt/h_pt.
     (void)w; (void)h;
     LinuxShell *s = (LinuxShell *)d;
@@ -154,9 +154,9 @@ static bool sb_sh_wl_attach_layer_role(LinuxShell *s, int32_t lw, int32_t lh, bo
         return false;
     }
     sb_zwlr_layer_surface_v1_add_listener(s->wl_layer_surf, &sb_sh_wl_layer_l, s);
-    sb_zwlr_layer_surface_v1_set_anchor(s->wl_layer_surf, 0u);
+    sb_zwlr_layer_surface_v1_set_anchor(s->wl_layer_surf, SB_WLR_ANCHOR_TOP);
     sb_zwlr_layer_surface_v1_set_exclusive_zone(s->wl_layer_surf, 0);
-    sb_zwlr_layer_surface_v1_set_margin(s->wl_layer_surf, 0, 0, 0, 0);
+    sb_zwlr_layer_surface_v1_set_margin(s->wl_layer_surf, 20, 0, 0, 0);
     sb_zwlr_layer_surface_v1_set_size(s->wl_layer_surf, (uint32_t)lw, (uint32_t)lh);
     // With a click-catcher backdrop, EXCLUSIVE guarantees immediate keyboard focus on summon
     // across wlroots/Sway/Hyprland/Niri/KWin while clicks outside still dismiss. Without a

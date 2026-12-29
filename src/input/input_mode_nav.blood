@@ -137,6 +137,7 @@ priv fn app_handle_mode_nav(mut st: LauncherState, mut vs: LauncherViewState, ho
                 app_dev_inspect_key(mut st, mut vs, host, key, mods, now_ns)
                 return ()
             }
+            if workspace_home(st) && app_workspace_key(mut st, host, key, mods, now_ns) { return () }
             match step_root_strip_key(st.live.strip_sel, st.live.root_widgets.len(), st.selected, st.scroll_y, key, mods) {
                 StripNavOutcome.SetStrip { idx } => {
                     st.scroll_y = 0.0

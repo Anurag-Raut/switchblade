@@ -55,11 +55,6 @@ priv fn app_win_layouts_ensure_loaded(mut st: LauncherState) needs { std.sys.Fs 
 /// Switch Window's ⌘K menu: preserves `build_windows_view_actions`, inserting macOS-only layout
 /// actions before `Refresh Windows`.
 priv fn build_windows_mode_actions(st: LauncherState) -> Vec<RowAction> {
-    if workspace_grid_open(st.live.windows, st.query) {
-        let grid: Vec<RowAction> = []
-        act_push_refresh(mut grid, RowActionKind.WinRefresh, "Refresh Windows")
-        return grid
-    }
     let base = build_windows_view_actions(st.live.windows, st.platform)
     if !st.platform.is_macos() { return base }
     let out: Vec<RowAction> = []

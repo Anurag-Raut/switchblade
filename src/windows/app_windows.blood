@@ -285,10 +285,6 @@ priv fn app_exec_window_action(mut st: LauncherState, host: HostHandle, act: Row
 }
 
 priv fn app_windows_handle_key(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
-    if workspace_grid_open(st.live.windows, st.query) {
-        app_workspace_grid_key(mut st, mut vs, host, key, mods, now_ns)
-        return ()
-    }
     let pin_mod = if st.platform.is_windows() { mods.alt && !mods.cmd && !mods.ctrl } else { mods.cmd }
     if pin_mod && (key == 'f' || key == '/') && st.live.windows.cmd_tab_hold {
         // Pin the Cmd+Tab / Alt+Tab switcher open so the user can release the modifier and type to search.
@@ -316,10 +312,6 @@ priv fn app_windows_handle_key(mut st: LauncherState, mut vs: LauncherViewState,
 
 priv fn app_windows_handle_click(mut st: LauncherState, host: HostHandle, px: f32, py: f32, now_ns: u64) needs { AppServices, std.sys.Clock } {
     st.live.windows.cmd_tab_hold = false
-    if workspace_grid_open(st.live.windows, st.query) {
-        app_workspace_grid_click(mut st, host, px, py, now_ns)
-        return ()
-    }
     if hit_test_window_row(px, py, st.scroll_y, st.live.windows.filtered.len()) is .Some(row) {
         st.selected = row
         st.live.windows.selected = row

@@ -831,7 +831,7 @@ static const char gui2_shaders_wgsl[] =
     "    if (in.color.a > 0.001) {\n"
     "        return in.color * (tex.a * edge_a);\n"
     "    }\n"
-    "    return tex * edge_a;\n"
+    "    return tex * (edge_a * (1.0 + in.color.a));\n"
     "}\n"
     "\n"
     "// --- 9-tap separable Gaussian blur & QUAD_FROST overlay composite ---\n"

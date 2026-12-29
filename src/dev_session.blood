@@ -246,7 +246,7 @@ priv fn mode_row_count(st: LauncherState) -> u64 {
         ViewMode.Gif => st.live.gif.hits.len()
         ViewMode.Tabs => st.live.tabs.filtered.len()
         ViewMode.Storage => if st.storage.cleanup.reviewing { st.storage.cleanup.marks.len() } else { st.storage.page.visible.len() }
-        ViewMode.Windows => if workspace_grid_open(st.live.windows, st.query) { WORKSPACE_COUNT } else { st.live.windows.filtered.len() }
+        ViewMode.Windows => st.live.windows.filtered.len()
         ViewMode.MenuItems => st.live.menu_items.filtered.len()
         ViewMode.CalcHistory => st.calc_history.filtered.len()
         ViewMode.Contacts => st.live.contacts.filtered.len()

@@ -308,8 +308,8 @@ pub fn view_drive_mode_fade(mut vs: LauncherViewState, snap: bool, t_s: f64) -> 
     (MODE_FADE_MIN_ALPHA + (1.0 - MODE_FADE_MIN_ALPHA) * p, vs.mode_fade_dir * MODE_FADE_SHIFT_PT * (1.0 - p), true)
 }
 
-/// Critically damped 0.14s downward expansion spring (zero overshoot bounce).
-priv const PANEL_EXPAND_SPRING: Spring = Spring { duration: 0.14, bounce: 0.0 }
+/// Critically damped 0.24s downward expansion spring (zero overshoot bounce).
+priv const PANEL_EXPAND_SPRING: Spring = Spring { duration: 0.24, bounce: 0.0 }
 
 /// Drive `vs.panel_h` toward `target_h` at timestamp `t_s`: instant when `!spring_on`, uninitialized,
 /// headless or Reduce Motion; otherwise critically damped 120 Hz spring retargeted smoothly in flight.

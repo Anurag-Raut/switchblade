@@ -57,9 +57,11 @@ pub struct WindowsState {
     pub commit_on_ready: bool = false
     /// Save-layout naming editor over the Switch Window list (macOS ⌘K).
     pub layout_ed: WinLayoutEditorState = WinLayoutEditorState {}
-    /// True when the session reports workspaces, so a blank query shows the workspace grid.
+    /// True when the session reports workspaces, so the start screen shows them.
     pub has_workspaces: bool = false
     pub active_workspace: u64 = 0
+    /// The selected tile of the start screen's workspace grid.
+    pub tile: u64 = 0
     /// Path prefixes of the newest window snapshots and of the ones they replace.
     pub snap_prefix: str = ""
     pub snap_prev: str = ""

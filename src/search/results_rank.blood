@@ -13,8 +13,6 @@ pub struct RankCandidate {
     pub entry_id: Option<EntryId> = .None
 }
 
-priv const LEARNED_WEIGHT: i64 = 10
-
 @budget(max_heap_allocs: 0)
 priv fn res_has_u32(xs: Vec<u32>, v: u32) -> bool {
     for x in xs {
@@ -104,9 +102,7 @@ priv fn res_rank_candidate(
     let unlearned_loose = (cand.mr.class is MatchClass.LooseFuzzy) && aff == 0
     let stratum: u64 = if tier >= 2 { 6 } else if tier == 1 { 5 } else if latched { 4 } else if unlearned_loose { 2 } else { 3 }
     let lex = if cand.mr.lexical_cb > 0 { cand.mr.lexical_cb } else { 2000 }
-    // Among learned rows the pick count decides, so one misclick can't unseat a favourite.
-    let learned = if latched { aff * LEARNED_WEIGHT } else { aff }
-    let post = cand.prior_cb + cand.health_cb + frec + lex + learned - cand.len_pen
+    let post = cand.prior_cb + cand.health_cb + frec + lex + aff - cand.len_pen
     let rk = pack_rank_key(stratum, post, lex, cand.health_cb, cand.tie)
     let enters = match cand.entry_id {
         .Some(eid) => res_would_enter_entry(ranked, rk, eid, ctx.limit)

@@ -444,7 +444,7 @@ test "compound-word app abbreviations match in Stratum 2, stay below Stratum 3, 
     // Selecting Firefox once for `ff` promotes it above ffmpeg, Coffee, and Freeform.
     UsageStore.record_launch(mut usage, "app:/Applications/Firefox.app", "ff", now + 5)
     let warm_ff = build_root_rows(cat, idx, cmds, [], [], [], [], [], usage, ov, "ff", SearchScope.Root, RootQueryContext { now_s: now + 5, tz_offset_s: 0, limit: 12 })
-    assert warm_ff.len() >= 1 && warm_ff[0].title == "Firefox" && warm_ff[0].receipt.stratum == 4
+    assert warm_ff.len() >= 1 && warm_ff[0].title == "Firefox" && warm_ff[0].receipt.stratum == 3
 
     // Other compound-word app abbreviations resolve cleanly, while commands stay tight-only.
     let cold = UsageStore.new()

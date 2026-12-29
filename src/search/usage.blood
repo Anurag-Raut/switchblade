@@ -9,8 +9,7 @@ namespace switchblade
 priv const USAGE_H_GLOBAL_S: f64 = 864000.0
 priv const USAGE_H_AFF_S: f64 = 2592000.0
 priv const USAGE_AFF_MAX_SCORE: f64 = 8.0
-/// One pick (1.0) leads its query for a month; picking a peer drops it to 0.354, below the latch.
-priv const USAGE_LATCH_THRESHOLD: f64 = 0.5
+priv const USAGE_LATCH_THRESHOLD: f64 = 1.85
 priv const USAGE_MIN_QUERY_LEN: u64 = 2
 priv const USAGE_MAX_QUERY_LEN: u64 = 32
 priv const USAGE_RECENT_THRESHOLD: f64 = 0.05

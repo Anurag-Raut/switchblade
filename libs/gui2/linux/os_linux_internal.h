@@ -50,6 +50,8 @@ bool     os_lin_has_terminal(void);
 bool     os_lin_spawn_detached_exec(const char *exact_path, char *const argv[], const char *work_dir, bool in_terminal, size_t argc);
 bool     os_lin_spawn_detached_exec_env(const char *exact_path, char *const argv[], const char *work_dir, bool in_terminal, size_t argc, bool scrub_env, const char *env_arg, const char *env_sel);
 uint32_t os_lin_proc_cpu_x10(uint64_t pid, uint64_t now_ns);
+int64_t  os_lin_hypr_workspace(void);
+void     os_lin_hypr_workspace_focus(int64_t id);
 bool     os_lin_active_app(char *id_out, size_t id_sz, char *name_out, size_t name_sz);
 void     switchblade_http_shutdown(uint64_t host);
 

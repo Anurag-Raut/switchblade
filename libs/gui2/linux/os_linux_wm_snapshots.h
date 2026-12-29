@@ -164,6 +164,23 @@ uint64_t switchblade_mac_windows_read(uint64_t host, uint8_t *buf, uint64_t cap)
     return (uint64_t)n;
 }
 
+// The active Hyprland workspace, or 0 for a named one, another compositor or an error.
+int64_t os_lin_hypr_workspace(void) {
+    if (wm_backend() != WM_HYPRLAND) return 0;
+    char buf[2048];
+    size_t n = wm_hypr_request("j/activeworkspace", buf, sizeof(buf) - 1u);
+    buf[n] = '\0';
+    const char *id = strstr(buf, "\"id\":");
+    long long v = id ? strtoll(id + 5, NULL, 10) : 0;
+    return v > 0 ? (int64_t)v : 0;
+}
+
+void os_lin_hypr_workspace_focus(int64_t id) {
+    char cmd[96], reply[64];
+    snprintf(cmd, sizeof(cmd), "dispatch hl.dsp.focus({ workspace = %" PRId64 " })", id);
+    (void)wm_hypr_request(cmd, reply, sizeof(reply));
+}
+
 // Hyprland's Lua config takes dispatchers as Lua expressions.
 uint64_t switchblade_mac_windows_action(uint64_t host, uint64_t wid, uint64_t pid, uint64_t op) {
     if (gui2_linux_shell_is_headless(host) || wm_backend() != WM_HYPRLAND) return 0;

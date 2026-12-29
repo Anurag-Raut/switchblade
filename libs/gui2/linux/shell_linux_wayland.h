@@ -167,6 +167,14 @@ static bool sb_sh_wl_attach_layer_role(LinuxShell *s, int32_t lw, int32_t lh, bo
     return true;
 }
 
+// Hyprland refocuses the window that was active before the panel opened, which leaves a workspace
+// chosen while it was open. Go back to the chosen one.
+static void sb_sh_wl_hide(LinuxShell *s, void (*destroy_window)(LinuxShell *)) {
+    int64_t ws = s->wl_layer_surf ? os_lin_hypr_workspace() : 0;
+    destroy_window(s);
+    if (ws > 0 && wl_display_roundtrip(s->wl_dpy) >= 0 && os_lin_hypr_workspace() != ws) os_lin_hypr_workspace_focus(ws);
+}
+
 static void sb_sh_wl_frac_preferred_scale(
     void *d, struct sb_wp_fractional_scale_v1 *fs, uint32_t scale_120
 ) {

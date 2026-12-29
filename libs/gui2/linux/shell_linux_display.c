@@ -676,7 +676,7 @@ void sb_sh_display_hide(LinuxShell *s) {
     sb_sh_focus_reset(&s->focus);
     sb_sh_xkb_compose_reset(s);
     if (s->kind == GUI2_LINUX_SURFACE_WAYLAND) {
-        wayland_destroy_window(s);
+        sb_sh_wl_hide(s, wayland_destroy_window);
     } else if (s->kind == GUI2_LINUX_SURFACE_XCB && s->xcb_conn) {
         xcb_unmap_window(s->xcb_conn, s->xcb_win);
         xcb_flush(s->xcb_conn);

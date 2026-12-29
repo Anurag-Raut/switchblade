@@ -62,6 +62,8 @@ pub struct WindowsState {
     pub active_workspace: u64 = 0
     /// The selected tile of the start screen's workspace grid.
     pub tile: u64 = 0
+    /// The selected recent app above the grid; none while a workspace is selected.
+    pub recent_sel: Option<u64> = .None
     /// Path prefixes of the newest window snapshots and of the ones they replace.
     pub snap_prefix: str = ""
     pub snap_prev: str = ""

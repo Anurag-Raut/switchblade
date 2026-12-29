@@ -216,8 +216,12 @@ priv fn ui_emit_mode_elements(
     match st.mode {
         ViewMode.Root => {
             if workspace_home(st) {
+                let recent = recent_app_rows(st.rows)
+                for k: u64 in 0..recent.len() {
+                    els.push(UiElement.list_row(WORKSPACE_COUNT + k, st.rows[recent[k]].title.clone(), recent_tile_rect(k), crisp_vp, (st.live.windows.recent_sel ?? RECENT_COLS) == k, vs.hover_row, ref_id: "recent:${k + 1}"))
+                }
                 for i: u64 in 0..WORKSPACE_COUNT {
-                    els.push(UiElement.list_row(i, "Workspace ${i + 1}", workspace_tile_rect(i), crisp_vp, i == st.live.windows.tile, vs.hover_row, ref_id: "workspace:${i + 1}", value: "${workspace_window_ixs(st.live.windows, i + 1).len()}", checked: .Some(st.live.windows.active_workspace == i + 1)))
+                    els.push(UiElement.list_row(i, "Workspace ${i + 1}", workspace_tile_rect(i), crisp_vp, i == st.live.windows.tile && (st.live.windows.recent_sel is .None), vs.hover_row, ref_id: "workspace:${i + 1}", value: "${workspace_window_ixs(st.live.windows, i + 1).len()}", checked: .Some(st.live.windows.active_workspace == i + 1)))
                 }
                 return ()
             }

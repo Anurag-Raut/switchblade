@@ -102,6 +102,8 @@ pub struct LauncherViewState {
     /// Start screen progress, and the tile its selection springs from (none snaps to the target).
     pub home_p: f32 = -1.0
     pub home_sel: Option<ui.Rect> = .None
+    /// Title and icon path of the recent apps last shown, kept so they can fade out under results.
+    pub home_recent: Vec<(str, str)> = []
 }
 
 /// Per-frame rendering options bundled to keep call sites self-documenting.

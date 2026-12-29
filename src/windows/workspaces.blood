@@ -1,4 +1,4 @@
-/// The start screen on Hyprland: recent apps and ten workspace tiles under the search box, each tile
+/// The start screen on Hyprland: pinned and recent apps and ten workspace tiles under the search box, each tile
 /// a small live picture of its workspace. Typing springs the panel open and cross-fades the grid to results.
 namespace switchblade
 
@@ -49,7 +49,12 @@ priv fn recent_tile_rect(k: u64) -> ui.Rect {
     ui.Rect { x: INSET_OUTER + k.to_f32() * (RECENT_TILE_W + WORKSPACE_GAP), y: LIST_TOP, w: RECENT_TILE_W, h: RECENT_TILE_H }
 }
 
-/// Used, pinned or running apps in the empty Root list, which is already ranked by use.
+@budget(max_heap_allocs: 0)
+priv fn recent_pin_rect(tile: ui.Rect) -> ui.Rect {
+    ui.Rect { x: tile.right() - 21.0, y: tile.y + 3.0, w: 18.0, h: 18.0 }
+}
+
+/// Pinned, used or running apps in the empty Root list, which already ranks pins first, then use.
 priv fn recent_app_rows(rows: Vec<DisplayRow>) -> Vec<u64> {
     let out: Vec<u64> = []
     for i: u64 in 0..rows.len() {
@@ -179,14 +184,47 @@ priv fn app_workspace_show(mut st: LauncherState, host: HostHandle, i: u64, now_
     if !shown && !host_workspace_focus(host, i + 1) { app_notify_hud(mut st, host, "Couldn't switch workspace", AUDIO_TOAST_TTL_MS, now_ns) }
 }
 
+/// Switch to recent app `k`'s last used window, or launch the app when it has none.
+priv fn app_recent_open(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, k: u64, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
+    let row_i = recent_app_rows(st.rows)[k]
+    let path = st.rows[row_i].copy_text.clone()
+    for win in st.live.windows.items {
+        if win.app_path != path { continue }
+        let (wid, pid) = (win.wid, win.pid)
+        UsageStore.record_launch(mut st.catalog.usage, st.rows[row_i].uri_key, "", now_epoch_s())
+        save_usage_store(st.home, st.catalog.usage)
+        app_hide(mut st, host)
+        if !host_window_focus(host, wid, pid) { app_notify_hud(mut st, host, "Couldn't focus window", AUDIO_TOAST_TTL_MS, now_ns) }
+        return ()
+    }
+    app_activate_root_row(mut st, mut vs, host, row_i, false, now_ns)
+}
+
+/// Pin or unpin recent app `k`; the selection follows it to its new place.
+priv fn app_recent_toggle_pin(mut st: LauncherState, host: HostHandle, k: u64) needs { AppServices, std.sys.Clock } {
+    let uri = st.rows[recent_app_rows(st.rows)[k]].uri_key.clone()
+    let _ = OverrideStore.toggle_pin(mut st.overrides, uri)
+    save_override_store(st.home, st.overrides)
+    app_rebuild_rows(mut st, host)
+    if st.live.windows.recent_sel is .Some(_) {
+        let recent = recent_app_rows(st.rows)
+        st.live.windows.recent_sel = for i: u64 in 0..recent.len() { if st.rows[recent[i]].uri_key == uri { break .Some(i) } } else { .None }
+    }
+    st.dirty = true
+}
+
 /// Arrow keys switch workspace behind the open panel and Return closes it; Up from the top row
-/// reaches the recent apps, where Return opens one. False when Root should take the key.
+/// or Tab reaches the apps, where Return opens one and ⌘P (Ctrl+P) pins it. ⌘1-⌘8 open one from anywhere. False when Root should take the key.
 priv fn app_workspace_key(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) -> bool needs { AppServices, std.sys.Fs, std.sys.Clock } {
     let cur = st.live.windows.tile
     let recent = recent_app_rows(st.rows)
     if st.live.windows.recent_sel is .Some(k) && k < recent.len() {
         if key == KEY_RETURN {
-            app_activate_root_row(mut st, mut vs, host, recent[k], mods.cmd, now_ns)
+            app_recent_open(mut st, mut vs, host, k, now_ns)
+            return true
+        }
+        if mods.only_cmd() && key == 'p' {
+            app_recent_toggle_pin(mut st, host, k)
             return true
         }
         let step = NavStep.for_key(key, mods)
@@ -216,12 +254,16 @@ priv fn app_workspace_key(mut st: LauncherState, mut vs: LauncherViewState, host
     key == KEY_LEFT || key == KEY_RIGHT || (NavStep.for_key(key, mods) is .Some)
 }
 
-/// A click opens a recent app or focuses a window; elsewhere on a tile it opens that workspace.
+/// A click opens or pins an app or focuses a window; elsewhere on a tile it opens that workspace.
 priv fn app_workspace_click(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, px: f32, py: f32, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
     let i = hit_test_home(st.rows, px, py) ?? return ()
     if i >= WORKSPACE_COUNT {
-        let row = recent_app_rows(st.rows)[i - WORKSPACE_COUNT]
-        app_activate_root_row(mut st, mut vs, host, row, false, now_ns)
+        let k = i - WORKSPACE_COUNT
+        if hit_test_rect(recent_pin_rect(recent_tile_rect(k)), 0.0, px, py) {
+            app_recent_toggle_pin(mut st, host, k)
+            return ()
+        }
+        app_recent_open(mut st, mut vs, host, k, now_ns)
         return ()
     }
     if hit_test_workspace_window(st.live.windows, i, px, py) is .Some(ix) {
@@ -251,8 +293,16 @@ priv fn workspace_emit_window(mut vs: LauncherViewState, w: WindowsState, win: O
     }
 }
 
-priv fn recent_emit_tile(mut vs: LauncherViewState, title: str, path: str, k: u64, tile: ui.Rect, selected: bool, actions_open: bool, clip: ui.Rect) {
+priv fn recent_emit_tile(mut vs: LauncherViewState, title: str, path: str, pinned: bool, k: u64, tile: ui.Rect, selected: bool, cmd_held: bool, actions_open: bool, clip: ui.Rect) {
     if view_is_hovered(vs, RowHoverCheck { row: WORKSPACE_COUNT + k, selected, actions_open }) { view_emit_hover_surface(mut vs, tile, RADIUS_INNER, clip) }
+    let pin = recent_pin_rect(tile)
+    let on_pin = view_track_hover(mut vs, pin)
+    if cmd_held && !actions_open {
+        view_emit_keycap(mut vs, pin.x, pin.y, pin.w, "${k + 1}", clip, LAYER_BASE)
+    } else if pinned || selected || view_hovered(vs, tile) {
+        if on_pin { view_fill(mut vs, pin, clip, 5.0, view_glass_themed(vs.th, GlassTone.ControlLit)) }
+        view_emit_icon(mut vs, pin.inset(4.0), clip, if pinned { "pin.fill" } else { "pin" }, ICON_SF_SYMBOL, 1, 9.5, IconTint.Role { ink: if on_pin { Ink.Text } else { Ink.Faint }, state: State.Rest })
+    }
     let icon = ui.Rect { x: tile.x + (tile.w - RECENT_ICON) * 0.5, y: tile.y + 8.0, w: RECENT_ICON, h: RECENT_ICON }
     view_emit_icon(mut vs, icon, clip, path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
     let cap = ui.Rect { x: tile.x + 5.0, y: icon.bottom() + 4.0, w: tile.w - 10.0, h: 17.0 }
@@ -294,7 +344,7 @@ priv fn view_drive_workspace_home(mut vs: LauncherViewState, home: bool, t_ns: u
 }
 
 /// Draw the grid at transition progress `p`; true while the selection is still gliding.
-priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, glass: GlassConfig, p: f32, actions_open: bool, clip: ui.Rect, t_ns: u64) -> bool {
+priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, glass: GlassConfig, p: f32, cmd_held: bool, actions_open: bool, clip: ui.Rect, t_ns: u64) -> bool {
     let alpha = if workspace_home(st) { p } else { clamp_unit((p - 0.25) / 0.75) }
     if alpha <= 0.01 { return false }
     let base_fade = vs.fade
@@ -320,11 +370,11 @@ priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, g
     view_emit_selection_surface(mut vs, glass, sel.offset(0.0, dy), RADIUS_INNER, clip)
     if workspace_home(st) {
         vs.home_recent = []
-        for i in recent { vs.home_recent.push((st.rows[i].title.clone(), st.rows[i].copy_text.clone())) }
+        for i in recent { vs.home_recent.push((st.rows[i].title.clone(), st.rows[i].copy_text.clone(), st.rows[i].is_pinned)) }
     }
     for k: u64 in 0..vs.home_recent.len() {
-        let (title, icon) = vs.home_recent[k].clone()
-        recent_emit_tile(mut vs, title, icon, k, recent_tile_rect(k).offset(0.0, dy), (w.recent_sel ?? RECENT_COLS) == k, actions_open, clip)
+        let (title, icon, pinned) = vs.home_recent[k].clone()
+        recent_emit_tile(mut vs, title, icon, pinned, k, recent_tile_rect(k).offset(0.0, dy), (w.recent_sel ?? RECENT_COLS) == k, cmd_held, actions_open, clip)
     }
     for i: u64 in 0..WORKSPACE_COUNT {
         workspace_emit_tile(mut vs, w, i, workspace_tile_rect(i).offset(0.0, dy), i == w.tile && (w.recent_sel is .None), actions_open, clip)

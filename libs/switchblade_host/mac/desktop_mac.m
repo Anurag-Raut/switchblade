@@ -326,6 +326,8 @@ uint64_t switchblade_mac_on_set_visible(uint64_t host, uint64_t visible) {
     return 1uLL;
 }
 
+uint64_t switchblade_mac_set_pointer_hand(uint64_t host, uint64_t hand) { (void)host; (void)hand; return 0; }
+
 uint64_t switchblade_mac_set_panel_height(uint64_t host, uint64_t h_pt, uint64_t sync_tx) {
     SwitchbladeDesktop *d = desktop_for(host);
     if (!d) return 0;

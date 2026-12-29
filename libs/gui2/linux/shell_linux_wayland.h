@@ -35,6 +35,8 @@ static inline void sb_sh_wl_bind_ext_global(
         s->wl_viewporter = wl_registry_bind(reg, name, &sb_wp_viewporter_interface, 1u);
     } else if (strcmp(iface, sb_wp_fractional_scale_manager_v1_interface.name) == 0 && !s->wl_frac_mgr) {
         s->wl_frac_mgr = wl_registry_bind(reg, name, &sb_wp_fractional_scale_manager_v1_interface, 1u);
+    } else if (strcmp(iface, sb_wp_cursor_shape_manager_v1_interface.name) == 0 && !s->wl_cursor_mgr) {
+        s->wl_cursor_mgr = wl_registry_bind(reg, name, &sb_wp_cursor_shape_manager_v1_interface, 1u);
     } else if (strcmp(iface, sb_zwlr_layer_shell_v1_interface.name) == 0 && !s->wl_layer_shell) {
         uint32_t bind_ver = ver < 4u ? ver : 4u;
         s->wl_layer_shell = wl_registry_bind(reg, name, &sb_zwlr_layer_shell_v1_interface, bind_ver);
@@ -43,6 +45,31 @@ static inline void sb_sh_wl_bind_ext_global(
         s->wl_ti_mgr = wl_registry_bind(reg, name, &sb_zwp_text_input_manager_v3_interface, 1u);
         sb_sh_wl_ime_maybe_create(s);
     }
+}
+
+static void sb_sh_wl_cursor_reset(LinuxShell *s) {
+    if (s->wl_cursor_dev) { sb_wp_cursor_shape_device_v1_destroy(s->wl_cursor_dev); s->wl_cursor_dev = NULL; }
+}
+
+// Shows the hand over something clickable on the panel, and the arrow elsewhere.
+static void sb_sh_wl_cursor_apply(LinuxShell *s) {
+    if (!s->wl_cursor_mgr || !s->wl_ptr || !s->wl_ptr_surf) return;
+    if (!s->wl_cursor_dev) s->wl_cursor_dev = sb_wp_cursor_shape_manager_v1_get_pointer(s->wl_cursor_mgr, s->wl_ptr);
+    bool hand = s->pointer_hand && s->wl_ptr_surf == s->wl_surf;
+    if (s->wl_cursor_dev) sb_wp_cursor_shape_device_v1_set_shape(s->wl_cursor_dev, s->wl_ptr_serial, hand ? SB_WP_CURSOR_SHAPE_POINTER : SB_WP_CURSOR_SHAPE_DEFAULT);
+}
+
+static void sb_sh_wl_cursor_enter(LinuxShell *s, uint32_t serial, struct wl_surface *surf) {
+    s->wl_ptr_surf = surf;
+    s->wl_ptr_serial = serial;
+    sb_sh_wl_cursor_apply(s);
+}
+
+void sb_sh_display_pointer_hand(LinuxShell *s, bool hand) {
+    s->pointer_hand = hand;
+    if (s->kind != GUI2_LINUX_SURFACE_WAYLAND || !s->wl_dpy) return;
+    sb_sh_wl_cursor_apply(s);
+    wl_display_flush(s->wl_dpy);
 }
 
 static void sb_sh_wl_backdrop_destroy(LinuxShell *s) {
@@ -239,6 +266,8 @@ static inline void sb_sh_wl_destroy_surface_exts(LinuxShell *s) {
 }
 
 static inline void sb_sh_wl_destroy_ext_globals(LinuxShell *s) {
+    sb_sh_wl_cursor_reset(s);
+    if (s->wl_cursor_mgr) { sb_wp_cursor_shape_manager_v1_destroy(s->wl_cursor_mgr); s->wl_cursor_mgr = NULL; }
     if (s->wl_frac_mgr) { sb_wp_fractional_scale_manager_v1_destroy(s->wl_frac_mgr); s->wl_frac_mgr = NULL; }
     if (s->wl_viewporter) { sb_wp_viewporter_destroy(s->wl_viewporter); s->wl_viewporter = NULL; }
     if (s->wl_layer_shell) { sb_zwlr_layer_shell_v1_destroy(s->wl_layer_shell); s->wl_layer_shell = NULL; }

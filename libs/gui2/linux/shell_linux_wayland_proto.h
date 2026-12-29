@@ -1,6 +1,7 @@
 // Self-contained Wayland client protocol descriptors and inline proxy wrappers for:
 //   - wp_viewporter / wp_viewport (stable, v1)
 //   - wp_fractional_scale_manager_v1 / wp_fractional_scale_v1 (staging, v1)
+//   - wp_cursor_shape_manager_v1 / wp_cursor_shape_device_v1 (staging, v1)
 //   - zwlr_layer_shell_v1 / zwlr_layer_surface_v1 (wlr-protocols unstable v1, up to v4)
 //
 // All C types and wl_interface symbols carry the sb_ prefix so they never collide with
@@ -16,6 +17,8 @@ struct sb_wp_viewporter;
 struct sb_wp_viewport;
 struct sb_wp_fractional_scale_manager_v1;
 struct sb_wp_fractional_scale_v1;
+struct sb_wp_cursor_shape_manager_v1;
+struct sb_wp_cursor_shape_device_v1;
 struct sb_zwlr_layer_shell_v1;
 struct sb_zwlr_layer_surface_v1;
 
@@ -80,6 +83,73 @@ static inline void sb_wp_viewport_destroy(struct sb_wp_viewport *vp) {
 static inline void sb_wp_viewport_set_destination(struct sb_wp_viewport *vp, int32_t width, int32_t height) {
     wl_proxy_marshal_flags((struct wl_proxy *)vp, SB_WP_VIEWPORT_SET_DEST, NULL,
                            wl_proxy_get_version((struct wl_proxy *)vp), 0, width, height);
+}
+
+// ---- wp_cursor_shape_manager_v1 / wp_cursor_shape_device_v1 (v1) ----
+
+enum {
+    SB_WP_CURSOR_MGR_DESTROY     = 0,
+    SB_WP_CURSOR_MGR_GET_POINTER = 1,
+    SB_WP_CURSOR_DEV_DESTROY     = 0,
+    SB_WP_CURSOR_DEV_SET_SHAPE   = 1,
+    SB_WP_CURSOR_SHAPE_DEFAULT   = 1,
+    SB_WP_CURSOR_SHAPE_POINTER   = 4,
+};
+
+static const struct wl_message sb_wp_cursor_shape_device_requests[] = {
+    { "destroy",   "",   (const struct wl_interface **)sb_wl_null_types },
+    { "set_shape", "uu", (const struct wl_interface **)sb_wl_null_types },
+};
+
+static const struct wl_interface sb_wp_cursor_shape_device_v1_interface = {
+    "wp_cursor_shape_device_v1", 1,
+    2, sb_wp_cursor_shape_device_requests,
+    0, NULL,
+};
+
+static const struct wl_interface *const sb_wp_cursor_shape_pointer_types[] = {
+    &sb_wp_cursor_shape_device_v1_interface,
+    &wl_pointer_interface,
+};
+
+static const struct wl_interface *const sb_wp_cursor_shape_tablet_types[] = {
+    &sb_wp_cursor_shape_device_v1_interface,
+    NULL,
+};
+
+static const struct wl_message sb_wp_cursor_shape_manager_requests[] = {
+    { "destroy",            "",   (const struct wl_interface **)sb_wl_null_types },
+    { "get_pointer",        "no", (const struct wl_interface **)sb_wp_cursor_shape_pointer_types },
+    { "get_tablet_tool_v2", "no", (const struct wl_interface **)sb_wp_cursor_shape_tablet_types },
+};
+
+static const struct wl_interface sb_wp_cursor_shape_manager_v1_interface = {
+    "wp_cursor_shape_manager_v1", 1,
+    3, sb_wp_cursor_shape_manager_requests,
+    0, NULL,
+};
+
+static inline void sb_wp_cursor_shape_manager_v1_destroy(struct sb_wp_cursor_shape_manager_v1 *m) {
+    wl_proxy_marshal_flags((struct wl_proxy *)m, SB_WP_CURSOR_MGR_DESTROY, NULL,
+                           wl_proxy_get_version((struct wl_proxy *)m), WL_MARSHAL_FLAG_DESTROY);
+}
+
+static inline struct sb_wp_cursor_shape_device_v1 *sb_wp_cursor_shape_manager_v1_get_pointer(
+    struct sb_wp_cursor_shape_manager_v1 *m, struct wl_pointer *pointer
+) {
+    return (struct sb_wp_cursor_shape_device_v1 *)wl_proxy_marshal_flags(
+        (struct wl_proxy *)m, SB_WP_CURSOR_MGR_GET_POINTER, &sb_wp_cursor_shape_device_v1_interface,
+        wl_proxy_get_version((struct wl_proxy *)m), 0, NULL, pointer);
+}
+
+static inline void sb_wp_cursor_shape_device_v1_destroy(struct sb_wp_cursor_shape_device_v1 *d) {
+    wl_proxy_marshal_flags((struct wl_proxy *)d, SB_WP_CURSOR_DEV_DESTROY, NULL,
+                           wl_proxy_get_version((struct wl_proxy *)d), WL_MARSHAL_FLAG_DESTROY);
+}
+
+static inline void sb_wp_cursor_shape_device_v1_set_shape(struct sb_wp_cursor_shape_device_v1 *d, uint32_t serial, uint32_t shape) {
+    wl_proxy_marshal_flags((struct wl_proxy *)d, SB_WP_CURSOR_DEV_SET_SHAPE, NULL,
+                           wl_proxy_get_version((struct wl_proxy *)d), 0, serial, shape);
 }
 
 // ---- wp_fractional_scale_manager_v1 / wp_fractional_scale_v1 (v1) ----

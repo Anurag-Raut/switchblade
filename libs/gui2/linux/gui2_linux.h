@@ -190,6 +190,7 @@ void     gui2_linux_shell_post_menu(uint64_t host, int32_t a, int32_t b);
 bool     gui2_linux_shell_is_headless(uint64_t host);
 uint64_t gui2_linux_shell_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size, uint64_t face, const uint64_t *bytes, uint64_t count, float *out, uint64_t cap);
 uint64_t gui2_linux_shell_set_panel_height(uint64_t host, uint64_t h_pt, bool sync_tx);
+uint64_t gui2_linux_shell_set_pointer_hand(uint64_t host, bool hand);
 void     gui2_linux_shell_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt);
 uint64_t gui2_linux_shell_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint64_t count);
 uint64_t gui2_linux_shell_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap);

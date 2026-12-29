@@ -270,7 +270,9 @@ priv fn app_try_cmd_chord(mut st: LauncherState, mut vs: LauncherViewState, host
             }
         } else {
             let target = (key - '1').to_u64()
-            if target < root_visible_count(st) { app_activate_root_row(mut st, mut vs, host, target, false, now_ns) }
+            if workspace_home(st) {
+                if target < recent_app_rows(st.rows).len() { app_recent_open(mut st, mut vs, host, target, now_ns) }
+            } else if target < root_visible_count(st) { app_activate_root_row(mut st, mut vs, host, target, false, now_ns) }
         }
     } else if m.only_cmd() && key == 'a' && st.query.len() > 0 {
         st.input.query_sel_all = true
@@ -453,6 +455,9 @@ priv fn app_handle_key(mut st: LauncherState, mut vs: LauncherViewState, host: H
     } else if key == KEY_TAB && !(st.mode is ViewMode.Dictionary || st.mode is ViewMode.Translate || st.mode is ViewMode.Plugin) {
         if st.mode is ViewMode.Root && !focused_compact(st) && root_uses_stock_card(st.rows, st.live.root_widgets.len() > 0) {
             app_stock_set_range(mut st, mut vs, host, stock_range_step(st.live.stocks.range, m.shift))
+        } else if workspace_home(st) {
+            st.live.windows.recent_sel = if st.live.windows.recent_sel is .None && recent_app_rows(st.rows).len() > 0 { .Some(0) } else { .None }
+            st.dirty = true
         } else {
             app_handle_tab(mut st, mut vs, host, m.shift, now_ns)
         }

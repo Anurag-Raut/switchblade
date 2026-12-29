@@ -545,6 +545,13 @@ uint64_t gui2_linux_shell_ime_commit(uint64_t host, uint8_t *out, uint64_t out_c
     return (uint64_t)n;
 }
 
+uint64_t gui2_linux_shell_set_pointer_hand(uint64_t host, bool hand) {
+    BORROW_SHELL(s, host);
+    if (!s) return 0uLL;
+    sb_sh_display_pointer_hand(s, hand);
+    return 1uLL;
+}
+
 uint64_t gui2_linux_shell_set_panel_height(uint64_t host, uint64_t h_pt, bool sync_tx) {
     BORROW_SHELL(s, host);
     if (!s) return 0uLL;

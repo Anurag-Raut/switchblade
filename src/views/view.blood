@@ -413,7 +413,7 @@ priv fn view_emit_root_body(
         let (p, home_moving) = view_drive_workspace_home(mut vs, workspace_home(st), t_ns)
         home_p = p
         moving = home_moving
-        let sel_moving = view_emit_workspace_home(mut vs, st, glass, p, actions.open, full_clip, t_ns)
+        let sel_moving = view_emit_workspace_home(mut vs, st, glass, p, opts.cmd_held, actions.open, full_clip, t_ns)
         moving = moving || sel_moving
         if workspace_home(st) { return moving }
     }

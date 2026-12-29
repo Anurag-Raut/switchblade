@@ -160,6 +160,17 @@ priv fn app_win_ime_cursor(st: LauncherState, host: HostHandle) needs { Panel } 
     host_tr_ime_cursor(host, ui.ImeCursor.at(rect, start, end))
 }
 
+/// Show the hand cursor while the pointer is over something a click acts on.
+priv fn app_sync_pointer(st: LauncherState, mut vs: LauncherViewState, host: HostHandle) needs { Panel } {
+    let over = if st.overlay.actions.open { vs.hover_sig != 0 || (hit_test_actions_popover(vs.ptr_x, vs.ptr_y, st.overlay.actions) is .Some(_)) }
+        else { vs.hover_sig != 0 || ((st.overlay.card is PanelCard.None) && ((vs.hover_row is .Some) || (vs.hover_widget is .Some))) }
+    let hand = st.visible && vs.ptr_in && over
+    if hand != vs.host_hand {
+        vs.host_hand = hand
+        Panel.set_pointer_hand(host, hand)
+    }
+}
+
 priv fn app_present(host: HostHandle, mut st: LauncherState, mut vs: LauncherViewState, t_ns: u64) needs { AppServices, std.sys.Clock } {
     let r0 = std.sys.Clock.now()
     if st.mode is ViewMode.Root && vs.ptr_in && !st.overlay.actions.open {
@@ -169,6 +180,7 @@ priv fn app_present(host: HostHandle, mut st: LauncherState, mut vs: LauncherVie
         if st.mode is ViewMode.Translate { app_tr_ime_cursor(mut st, host) }
         else if st.platform.is_windows() || st.platform.is_linux() { app_win_ime_cursor(st, host) }
     }
+    app_sync_pointer(st, mut vs, host)
     host_weather_sync(host, mut st, t_ns)
     app_encode_frame(mut st, mut vs, t_ns)
     let want_h = vs.panel_h.round().to_u64()
@@ -403,6 +415,7 @@ priv fn app_dispatch_event(mut st: LauncherState, mut vs: LauncherViewState, hos
                         app_set_hover(mut st, mut vs, hr)
                     }
                 }
+                app_sync_pointer(st, mut vs, host)
             }
         }
         HostEventKind.Down => if st.visible { app_handle_mouse_down(mut st, mut vs, host, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0, ev.mods, latest_t) }

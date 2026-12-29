@@ -92,6 +92,8 @@ pub struct LauncherViewState {
     pub panel_h_init: bool = false
     /// Last integer panel height pushed to `DesktopHost.set_panel_height`.
     pub host_panel_h: u64 = 0
+    /// Whether the host shows the hand cursor.
+    pub host_hand: bool = false
     /// Active critically damped spring segment driving `panel_h`.
     pub panel_h_seg: ui.motion.Segment = ui.motion.Segment { target: PANEL_H, x0: PANEL_H, v0: 0.0, form: ui.motion.Form.Rest }
     /// Start time (seconds) of `panel_h_seg`.
@@ -102,8 +104,8 @@ pub struct LauncherViewState {
     /// Start screen progress, and the tile its selection springs from (none snaps to the target).
     pub home_p: f32 = -1.0
     pub home_sel: Option<ui.Rect> = .None
-    /// Title and icon path of the recent apps last shown, kept so they can fade out under results.
-    pub home_recent: Vec<(str, str)> = []
+    /// Title, icon path and pin state of the apps last shown, kept so they can fade out under results.
+    pub home_recent: Vec<(str, str, bool)> = []
 }
 
 /// Per-frame rendering options bundled to keep call sites self-documenting.

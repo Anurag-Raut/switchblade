@@ -46,6 +46,14 @@ uint32_t sb_sh_normalize_mods(uint32_t m) {
     return m;
 }
 
+// Reports held modifiers, so holding Ctrl can show the quick-slot numbers. Super alone reports none:
+// Super+number belongs to the compositor.
+void sb_sh_push_mods(LinuxShell *s) {
+    uint32_t raw = sb_sh_xkb_mods(s->xkb_st);
+    uint32_t mods = (raw & 9u) == 1u ? 0u : sb_sh_normalize_mods(raw);
+    sb_sh_push_ev(s, (HostEvent){ .kind = SWITCHBLADE_EV_MODS, .mods = mods, .t_ns = sb_sh_mono_ns() });
+}
+
 void sb_sh_xkb_compose_init(LinuxShell *s) {
     if (s->xkb_compose_st) {
         xkb_compose_state_unref(s->xkb_compose_st);
@@ -466,6 +474,7 @@ void sb_sh_xcb_xkb_handle_event(LinuxShell *s, const xcb_generic_event_t *ev) {
         s->xcb_xkb_group = group;
         if (s->xkb_st) {
             xkb_state_update_mask(s->xkb_st, base_mods, latched_mods, locked_mods, 0, 0, group);
+            sb_sh_push_mods(s);
         }
     }
 }

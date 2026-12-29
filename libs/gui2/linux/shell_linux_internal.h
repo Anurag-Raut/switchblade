@@ -103,6 +103,10 @@ typedef struct LinuxShell {
     struct sb_wp_viewport                    *wl_viewport;
     struct sb_wp_fractional_scale_manager_v1 *wl_frac_mgr;
     struct sb_wp_fractional_scale_v1         *wl_frac_scale;
+    struct sb_wp_cursor_shape_manager_v1     *wl_cursor_mgr;
+    struct sb_wp_cursor_shape_device_v1      *wl_cursor_dev;
+    uint32_t              wl_ptr_serial;
+    bool                  pointer_hand;
     struct sb_zwlr_layer_shell_v1            *wl_layer_shell;
     struct sb_zwlr_layer_surface_v1          *wl_layer_surf;
     struct sb_zwp_text_input_manager_v3      *wl_ti_mgr;
@@ -183,6 +187,7 @@ void     sb_sh_wake(LinuxShell *s);
 // XKB keyboard translation, Compose, and XCB XKB extension helpers (shell_linux_xkb.c)
 uint32_t sb_sh_xkb_mods(struct xkb_state *st);
 uint32_t sb_sh_normalize_mods(uint32_t m);
+void sb_sh_push_mods(LinuxShell *s);
 void     sb_sh_xkb_compose_init(LinuxShell *s);
 void     sb_sh_xkb_compose_reset(LinuxShell *s);
 void     sb_sh_push_xkb_key(LinuxShell *s, uint32_t kc_xkb, uint32_t override_mods, bool use_override);
@@ -205,6 +210,7 @@ bool sb_sh_try_xcb(LinuxShell *s);
 void sb_sh_display_cleanup(LinuxShell *s);
 bool sb_sh_display_show(LinuxShell *s);
 void sb_sh_display_hide(LinuxShell *s);
+void sb_sh_display_pointer_hand(LinuxShell *s, bool hand);
 void sb_sh_display_apply_size(LinuxShell *s, bool recenter, bool defer_commit);
 void sb_sh_display_apply_scale(LinuxShell *s);
 void sb_sh_display_ime_cursor(LinuxShell *s);

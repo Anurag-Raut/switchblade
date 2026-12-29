@@ -133,6 +133,8 @@ pub extern service DesktopHost {
     fn on_set_visible(host: u64, visible: u64) -> u64 = "switchblade_mac_on_set_visible"
     /// Resizes the panel window height to `h_pt` (clamped 56..460), keeping the top edge pinned.
     fn set_panel_height(host: u64, h_pt: u64, sync_tx: u64) -> u64 = "switchblade_mac_set_panel_height"
+    /// Shows the hand cursor over something clickable, else the arrow (Linux Wayland only); 1 when applied.
+    fn set_pointer_hand(host: u64, hand: u64) -> u64 = "switchblade_mac_set_pointer_hand"
     /// Tears down camera, watchers, sockets, OpenCode, thumbs and Knobs HUD before `ui.WindowHost.close`.
     fn detach_panel(host: u64) -> u64 = "switchblade_mac_detach_panel"
     /// 1 while a TCC prompt (camera/calendar/notify/AX), Quick Look, NSColorPanel or 180 ms summon grace is active.

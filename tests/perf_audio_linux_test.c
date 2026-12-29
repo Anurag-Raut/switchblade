@@ -26,6 +26,7 @@
 
 // Minimal stubs for shell/wm/http symbols referenced by os_linux*.c.
 bool gui2_linux_shell_is_headless(uint64_t host) { (void)host; return true; }
+uint64_t gui2_linux_shell_set_pointer_hand(uint64_t host, bool hand) { (void)host; (void)hand; return 0; }
 uint64_t gui2_linux_shell_set_panel_height(uint64_t host, uint64_t h_pt, bool sync_tx) {
     (void)host; (void)h_pt; (void)sync_tx; return 1uLL;
 }

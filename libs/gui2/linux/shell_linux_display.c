@@ -61,7 +61,7 @@ static void wl_kbd_key(void *data, struct wl_keyboard *k, uint32_t ser, uint32_t
 }
 static void wl_kbd_mods(void *data, struct wl_keyboard *k, uint32_t ser, uint32_t dep, uint32_t lat, uint32_t lock, uint32_t grp) {
     (void)k;(void)ser; LinuxShell *s = (LinuxShell *)data;
-    if (s->xkb_st) xkb_state_update_mask(s->xkb_st, dep, lat, lock, 0, 0, grp);
+    if (s->xkb_st) { xkb_state_update_mask(s->xkb_st, dep, lat, lock, 0, 0, grp); sb_sh_push_mods(s); }
 }
 static void wl_kbd_repeat(void *d, struct wl_keyboard *k, int32_t rate, int32_t delay) {
     (void)k; LinuxShell *s = (LinuxShell *)d;
@@ -75,8 +75,8 @@ static const struct wl_keyboard_listener kbd_l = {
 };
 
 static void wl_ptr_enter(void *d, struct wl_pointer *p, uint32_t s, struct wl_surface *sf, wl_fixed_t x, wl_fixed_t y) {
-    (void)p;(void)s; LinuxShell *sh = (LinuxShell *)d;
-    sh->wl_ptr_surf = sf;
+    (void)p; LinuxShell *sh = (LinuxShell *)d;
+    sb_sh_wl_cursor_enter(sh, s, sf);
     if (sf != sh->wl_surf) return;
     sh->ptr_x = wl_fixed_to_double(x); sh->ptr_y = wl_fixed_to_double(y);
     double inv_ui = (sh->ui_scale > 0.0f) ? (1.0 / (double)sh->ui_scale) : 1.0;
@@ -156,6 +156,7 @@ static void wl_seat_caps(void *d, struct wl_seat *st, uint32_t caps) {
         s->wl_kbd = NULL;
     }
     if ((caps & WL_SEAT_CAPABILITY_POINTER) && !s->wl_ptr) {
+        sb_sh_wl_cursor_reset(s);
         s->wl_ptr = wl_seat_get_pointer(st);
         wl_pointer_add_listener(s->wl_ptr, &ptr_l, s);
     } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && s->wl_ptr) {

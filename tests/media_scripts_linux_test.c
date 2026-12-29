@@ -21,6 +21,7 @@ static int             g_script_done = 0;
 static int             g_media_ready = 0;
 
 bool gui2_linux_shell_is_headless(uint64_t host) { (void)host; return g_headless; }
+uint64_t gui2_linux_shell_set_pointer_hand(uint64_t host, bool hand) { (void)host; (void)hand; return 0; }
 uint64_t gui2_linux_shell_set_panel_height(uint64_t host, uint64_t h_pt, bool sync_tx) {
     (void)host; (void)h_pt; (void)sync_tx; return 1uLL;
 }

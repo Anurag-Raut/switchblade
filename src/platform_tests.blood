@@ -101,7 +101,7 @@ test "anti-macOS-leak detector catches substrings and standalone Mac/Dock words 
 
 test "Linux builtin commands, programs, and fallback toasts have zero macOS leaks while keeping working Linux actions" {
     let cmds = builtin_commands_for(Platform.Linux)
-    assert cmds.len() == 79
+    assert cmds.len() == 80
     assert !has_cmd_action(cmds, SystemAction.OpenBluetooth)
     for c in cmds {
         assert c.support.supports(Platform.Linux)
@@ -158,7 +158,7 @@ test "Linux builtin commands, programs, and fallback toasts have zero macOS leak
         SystemAction.SleepDisplays, SystemAction.ToggleSummonHotkey, SystemAction.RestoreSpotlightHotkey,
         SystemAction.ToggleDockIcon, SystemAction.ToggleMenuBarIcon, SystemAction.OpenAppIconStudio,
         SystemAction.OpenGlassSettings, SystemAction.OpenCamera,
-        SystemAction.OpenTabs, SystemAction.OpenWindows, SystemAction.OpenStorage, SystemAction.OpenMenuItems, SystemAction.SaveCurrentPage, SystemAction.OpenSchedule,
+        SystemAction.OpenTabs, SystemAction.OpenStorage, SystemAction.OpenMenuItems, SystemAction.SaveCurrentPage, SystemAction.OpenSchedule,
         SystemAction.EjectAllDisks, SystemAction.KeepAwake, SystemAction.ToggleHiddenFiles,
         SystemAction.ShowDesktop, SystemAction.HideOtherApps, SystemAction.UnhideAllApps,
         SystemAction.RestartFrontmostApp, SystemAction.DismissNotifications,

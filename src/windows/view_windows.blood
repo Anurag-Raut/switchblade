@@ -95,7 +95,7 @@ priv fn windows_empty_message(w: WindowsState, query: str) -> str {
     match w.status {
         WindowsStatus.Idle => "Open an application window to see it here",
         WindowsStatus.Loading => "Reading open windows",
-        WindowsStatus.Unsupported => "Window switching is currently available on macOS",
+        WindowsStatus.Unsupported => "Window switching needs Hyprland on Linux",
         WindowsStatus.Ready => if query.len() > 0 { "Try another window title or app name" } else { "No open application windows found" },
     }
 }
@@ -106,6 +106,7 @@ priv fn render_windows_view(
     glass: GlassConfig,
     w: WindowsState,
     query: str,
+    selected: u64,
     query_w_pt: f32,
     scroll_y: f32,
     options: FrameOptions,
@@ -115,6 +116,10 @@ priv fn render_windows_view(
 ) needs { TextMeasure } {
     if w.layout_ed.open && !w.cmd_tab_hold {
         render_win_layout_editor_view(mut vs, w.layout_ed, toast, full_clip)
+        return ()
+    }
+    if workspace_grid_open(w, query) {
+        render_workspace_grid(mut vs, glass, w, selected, options, actions, toast, full_clip)
         return ()
     }
     let cnt = w.filtered.len()
@@ -162,7 +167,6 @@ priv fn render_windows_view(
         [
             FooterHint { label: "Switch", keys: ["↵"], primary: true },
             FooterHint { label: "Close", keys: ["⌘", "W"] },
-            FooterHint { label: "Minimize", keys: ["⌘", "M"] },
             footer_actions_hint(),
         ]
     }

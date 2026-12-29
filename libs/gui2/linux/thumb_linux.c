@@ -8,7 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define THUMB_CAP       32u
+#define THUMB_CAP       128u
+#define THUMB_FIT_CAP   12u
 #define THUMB_PATH_MAX  512u
 #define THUMB_MAX_BYTES (64LL * 1024LL * 1024LL)
 #define THUMB_MAX_DIM   8192u
@@ -124,7 +125,8 @@ uint64_t gui2_linux_thumb_resolve(uint64_t host, const uint8_t *path, uint64_t l
     if (!path || len == 0 || len >= THUMB_PATH_MAX || path[0] != '/') return 0;
     uint64_t packed = 0;
     pthread_mutex_lock(&g_thumbs.mu);
-    Thumb *hit = NULL, *victim = NULL;
+    Thumb *hit = NULL, *victim = NULL, *fit_victim = NULL;
+    uint32_t fits = 0;
     for (uint32_t i = 0; i < THUMB_CAP; i++) {
         Thumb *t = &g_thumbs.items[i];
         if (t->state != THUMB_FREE && !t->evicted && t->fit == fit && t->w_pt == w_pt && t->h_pt == h_pt &&
@@ -133,8 +135,13 @@ uint64_t gui2_linux_thumb_resolve(uint64_t host, const uint8_t *path, uint64_t l
             hit = t;
             break;
         }
-        if (t->state != THUMB_DECODING && (!victim || t->used < victim->used)) victim = t;
+        if (t->state != THUMB_FREE && t->fit) fits++;
+        if (t->state == THUMB_DECODING) continue;
+        if (!victim || t->used < victim->used) victim = t;
+        if (t->state != THUMB_FREE && t->fit && (!fit_victim || t->used < fit_victim->used)) fit_victim = t;
     }
+    // Large previews are capped separately so they never fill the cache with megabytes each.
+    if (fit && fits >= THUMB_FIT_CAP) victim = fit_victim;
     if (hit) {
         hit->used = ++g_thumbs.clock;
         if (hit->state == THUMB_READY) {

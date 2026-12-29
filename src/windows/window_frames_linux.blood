@@ -24,6 +24,9 @@ pub struct WinLinuxWindow {
     pub fullscreen: bool = false
     pub hidden: bool = false
     pub app: str = ""
+    pub title: str = ""
+    pub workspace: u64 = 0
+    pub stable_id: str = ""
 }
 
 /// Everything one WINFRAME_LINUX_V1 payload says: backend, Switchblade's own pid, displays (sorted
@@ -33,6 +36,8 @@ pub struct WinLinuxSnapshot {
     pub self_pid: u64 = 0
     pub displays: Vec<WinDisplay> = []
     pub windows: Vec<WinLinuxWindow> = []
+    /// The focused display's workspace on Hyprland, or 0.
+    pub active_workspace: u64 = 0
 }
 
 priv fn win_lin_f32(s: str) -> f32 {
@@ -130,6 +135,15 @@ priv fn win_hypr_displays(raw: str) -> Vec<WinDisplay> {
     out
 }
 
+/// The workspace shown on the focused monitor in `hyprctl -j monitors`, or 0.
+priv fn win_hypr_active_workspace(raw: str) -> u64 {
+    let root = json_parse(raw) ?? return 0
+    for m in win_json_items(root) {
+        if json_bool(m, "focused", false) && json_get(m, "activeWorkspace") is .Some(ws) { return json_u64(ws, "id", 0) }
+    }
+    0
+}
+
 /// Windows from `hyprctl -j clients`, mapped ones only, in focus-history order.
 priv fn win_hypr_windows(raw: str) -> Vec<WinLinuxWindow> {
     let ranked: Vec<(u64, WinLinuxWindow)> = []
@@ -146,6 +160,12 @@ priv fn win_hypr_windows(raw: str) -> Vec<WinLinuxWindow> {
             fullscreen: win_json_flag(c, "fullscreen"),
             hidden: json_bool(c, "hidden", false),
             app: json_trimmed(c, "class"),
+            title: json_trimmed(c, "title"),
+            workspace: match json_get(c, "workspace") {
+                .Some(ws) => json_u64(ws, "id", 0)
+                .None => 0
+            },
+            stable_id: json_trimmed(c, "stableId"),
         }))
     }
     ranked.sort_by(|a: (u64, WinLinuxWindow), b: (u64, WinLinuxWindow)| -> std.Ordering { std.Ord.cmp(a.0, b.0) })
@@ -280,6 +300,7 @@ priv fn win_linux_parse(raw: str) -> WinLinuxSnapshot {
             pos = pos + n
             let name = f[1].clone()
             if name == "monitors" {
+                snap.active_workspace = win_hypr_active_workspace(body)
                 for d in win_hypr_displays(body) { snap.displays.push(d) }
             } else if name == "clients" {
                 for w in win_hypr_windows(body) { snap.windows.push(w.clone()) }

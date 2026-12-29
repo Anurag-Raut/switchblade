@@ -1,0 +1,22 @@
+/// Unit tests for the Hyprland workspace grid.
+namespace switchblade
+
+test "workspace grid places Hyprland windows, skips Switchblade and focuses workspaces and windows" {
+    let monitors = "[{\"focused\":true,\"width\":3840,\"height\":2160,\"scale\":2.0,\"x\":0,\"y\":0,\"activeWorkspace\":{\"id\":3,\"name\":\"3\"}}]"
+    let clients = "[{\"address\":\"0xa1\",\"pid\":11,\"at\":[960,0],\"size\":[960,1080],\"class\":\"com.example.Notes\",\"title\":\"List\",\"stableId\":\"18a\",\"focusHistoryID\":1,\"workspace\":{\"id\":3}},{\"address\":\"0xb2\",\"pid\":12,\"at\":[0,0],\"size\":[750,460],\"class\":\"switchblade\",\"focusHistoryID\":0,\"workspace\":{\"id\":3}},{\"address\":\"0xc3\",\"pid\":13,\"at\":[0,0],\"size\":[1920,1080],\"class\":\"term\",\"title\":\"zsh\",\"stableId\":\"18b\",\"focusHistoryID\":2,\"workspace\":{\"id\":7}}]"
+    let raw = "WINFRAME_LINUX_V1\nBACKEND\thyprland\nSELF\t99\nJSON\tmonitors\t${monitors.len()}\n$monitors\nJSON\tclients\t${clients.len()}\n$clients\n"
+    let snap = win_linux_parse(raw)
+    assert snap.active_workspace == 3
+    let w = WindowsState { has_workspaces: true, active_workspace: 3, items: workspace_windows(snap, []) }
+    assert w.items.len() == 2
+    assert w.items[0].wid == 0xa1 && w.items[0].workspace == 3 && w.items[0].stable_id == "18a"
+    assert w.items[0].place.x == 0.5 && w.items[0].place.w == 0.5 && w.items[0].place.h == 1.0
+    assert workspace_window_ixs(w, 7).len() == 1 && workspace_window_ixs(w, 1).len() == 0
+    assert workspace_grid_open(w, " ") && !workspace_grid_open(w, "zsh")
+    assert workspace_grid_start(w) == 2
+
+    let map = workspace_map_rect(workspace_tile_rect(2))
+    assert hit_test_workspace(map.x + 1.0, map.y + 1.0) is .Some(2)
+    assert hit_test_workspace_window(w, 2, map.x + 5.0, map.y + 5.0) is .None
+    assert hit_test_workspace_window(w, 2, map.right() - 5.0, map.y + 5.0) is .Some(0)
+}

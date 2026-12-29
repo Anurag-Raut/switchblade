@@ -41,6 +41,8 @@ pub const WIN_OP_FOCUS: u64 = 1
 pub const WIN_OP_CLOSE: u64 = 2
 pub const WIN_OP_MINIMIZE: u64 = 3
 pub const WIN_OP_QUIT: u64 = 4u64
+/// Linux only: show workspace `wid`.
+pub const WIN_OP_WORKSPACE: u64 = 5
 
 /// Bluetooth device operations for `DesktopHost.bluetooth_action` (mirrors `SWITCHBLADE_BT_OP_*`).
 pub const BT_OP_CONNECT: u64 = 1

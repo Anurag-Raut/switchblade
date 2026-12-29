@@ -648,3 +648,4 @@ uint64_t switchblade_mac_window_set_frame(uint64_t host, uint64_t wid, uint64_t 
 }
 
 #include "os_linux_wm_active.h"
+#include "os_linux_wm_snapshots.h"

@@ -34,6 +34,10 @@ pub struct OpenWindow {
     pub frontmost_app: bool = false
     pub hidden_app: bool = false
     pub mru_rank: u64 = 0
+    pub workspace: u64 = 0
+    /// Position on its display, as fractions of the display's size.
+    pub place: ui.Rect = ui.Rect.zero()
+    pub stable_id: str = ""
 }
 
 pub struct WindowsState {
@@ -53,6 +57,12 @@ pub struct WindowsState {
     pub commit_on_ready: bool = false
     /// Save-layout naming editor over the Switch Window list (macOS ⌘K).
     pub layout_ed: WinLayoutEditorState = WinLayoutEditorState {}
+    /// True when the session reports workspaces, so a blank query shows the workspace grid.
+    pub has_workspaces: bool = false
+    pub active_workspace: u64 = 0
+    /// Path prefixes of the newest window snapshots and of the ones they replace.
+    pub snap_prefix: str = ""
+    pub snap_prev: str = ""
 }
 
 @derive(Copy)

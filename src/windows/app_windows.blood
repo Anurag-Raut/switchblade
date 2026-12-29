@@ -4,7 +4,7 @@ namespace switchblade
 
 /// Start a window list refresh. Synthetic runs load the demo fixture; live runs read any warm
 /// cached snapshot immediately so frame 0 has rows, then queue a fresh enumeration pass.
-priv fn windows_refresh(mut w: WindowsState, host: HostHandle, run_mode: RunMode, query: str, now_s: i64) needs { Windows } {
+priv fn windows_refresh(mut w: WindowsState, host: HostHandle, run_mode: RunMode, query: str, now_s: i64, apps: Vec<AppRecord>) needs { Windows } {
     if run_mode is RunMode.Synthetic {
         let d = WindowsState.demo()
         w.items = d.items
@@ -13,6 +13,20 @@ priv fn windows_refresh(mut w: WindowsState, host: HostHandle, run_mode: RunMode
         w.filtered = windows_filter(w.items, query, w.same_app_pid)
         if w.selected >= w.filtered.len() { w.selected = 0 }
         return ()
+    }
+    if std.os.linux() {
+        let snap = win_linux_parse(host_window_metrics_read(host))
+        if snap.backend is WinLinuxBackend.Hyprland {
+            w.has_workspaces = true
+            w.active_workspace = snap.active_workspace
+            w.items = workspace_windows(snap, apps)
+            w.status = WindowsStatus.Ready
+            w.last_fetched_s = now_s
+            w.filtered = windows_filter(w.items, query, w.same_app_pid)
+            if w.selected >= w.filtered.len() { w.selected = 0 }
+            let _ = host_windows_request(host)
+            return ()
+        }
     }
     let cached = host_windows_read(host)
     if cached.len() > 0 {
@@ -46,6 +60,12 @@ priv fn windows_selected_win(w: WindowsState) -> Option<OpenWindow> {
 /// tap-and-release commits that arrived before the first enumeration completed.
 priv fn app_windows_on_ready(mut st: LauncherState, host: HostHandle, now_s: i64) needs { AppServices, std.sys.Clock } {
     let raw = host_windows_read(host)
+    if st.live.windows.has_workspaces {
+        st.live.windows.snap_prev = st.live.windows.snap_prefix.clone()
+        st.live.windows.snap_prefix = raw
+        st.dirty = true
+        return ()
+    }
     if raw.len() == 0 {
         if st.live.windows.status is WindowsStatus.Loading { st.live.windows.status = WindowsStatus.Ready }
         st.live.windows.pending_step = 0
@@ -126,7 +146,7 @@ priv fn app_cmd_tab_step(mut st: LauncherState, mut vs: LauncherViewState, host:
         st.overlay.card = PanelCard.None
         st.selected = 0
         st.scroll_y = 0.0
-        windows_refresh(mut st.live.windows, host, st.run_mode(), "", now_epoch_s())
+        windows_refresh(mut st.live.windows, host, st.run_mode(), "", now_epoch_s(), st.catalog.cat.apps)
         if same_app && st.live.windows.items.len() > 0 {
             st.live.windows.same_app_pid = windows_frontmost_pid(st.live.windows.items)
             st.live.windows.filtered = windows_filter(st.live.windows.items, "", st.live.windows.same_app_pid)
@@ -202,7 +222,7 @@ priv fn build_windows_view_actions(w: WindowsState, platform: Platform) -> Vec<R
         if platform.is_macos() {
             out.push(RowAction { keywords: "split tile side by side half left right pair", ..act_make(RowActionKind.WinPairCurrent, "Pair with Current", "rectangle.split.2x1", "⌘J") })
         }
-        out.push(act_make(RowActionKind.WinMinimize, if win.minimized { "Restore Window" } else { "Minimize Window" }, "minus.rectangle", "⌘M"))
+        if !w.has_workspaces { out.push(act_make(RowActionKind.WinMinimize, if win.minimized { "Restore Window" } else { "Minimize Window" }, "minus.rectangle", "⌘M")) }
         out.push(act_make(RowActionKind.WinClose, "Close Window", "xmark", "⌘W"))
         out.push(act_make(RowActionKind.WinQuitApp, "Quit ${win.app}", "power", "⌘Q"))
     }
@@ -212,7 +232,7 @@ priv fn build_windows_view_actions(w: WindowsState, platform: Platform) -> Vec<R
 
 priv fn app_exec_window_action(mut st: LauncherState, host: HostHandle, act: RowActionKind, now_ns: u64) needs { AppServices, std.sys.Clock } {
     if act is RowActionKind.WinRefresh {
-        windows_refresh(mut st.live.windows, host, st.run_mode(), st.query, now_epoch_s())
+        windows_refresh(mut st.live.windows, host, st.run_mode(), st.query, now_epoch_s(), st.catalog.cat.apps)
         st.dirty = true
     } else if windows_selected_win(st.live.windows) is .Some(win) {
         match act {
@@ -265,6 +285,10 @@ priv fn app_exec_window_action(mut st: LauncherState, host: HostHandle, act: Row
 }
 
 priv fn app_windows_handle_key(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
+    if workspace_grid_open(st.live.windows, st.query) {
+        app_workspace_grid_key(mut st, mut vs, host, key, mods, now_ns)
+        return ()
+    }
     let pin_mod = if st.platform.is_windows() { mods.alt && !mods.cmd && !mods.ctrl } else { mods.cmd }
     if pin_mod && (key == 'f' || key == '/') && st.live.windows.cmd_tab_hold {
         // Pin the Cmd+Tab / Alt+Tab switcher open so the user can release the modifier and type to search.
@@ -292,6 +316,10 @@ priv fn app_windows_handle_key(mut st: LauncherState, mut vs: LauncherViewState,
 
 priv fn app_windows_handle_click(mut st: LauncherState, host: HostHandle, px: f32, py: f32, now_ns: u64) needs { AppServices, std.sys.Clock } {
     st.live.windows.cmd_tab_hold = false
+    if workspace_grid_open(st.live.windows, st.query) {
+        app_workspace_grid_click(mut st, host, px, py, now_ns)
+        return ()
+    }
     if hit_test_window_row(px, py, st.scroll_y, st.live.windows.filtered.len()) is .Some(row) {
         st.selected = row
         st.live.windows.selected = row

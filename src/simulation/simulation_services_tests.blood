@@ -35,6 +35,7 @@ pub layer Windows.None: Windows {
     fn close(host: HostHandle, wid: u64, pid: u64) -> bool { let _ = host; let _ = wid; let _ = pid; false }
     fn minimize(host: HostHandle, wid: u64, pid: u64) -> bool { let _ = host; let _ = wid; let _ = pid; false }
     fn quit_app(host: HostHandle, pid: u64) -> bool { let _ = host; let _ = pid; false }
+    fn focus_workspace(host: HostHandle, id: u64) -> bool { let _ = host; let _ = id; false }
     fn metrics_read(host: HostHandle) -> str { let _ = host; "" }
     fn metrics_read_pairs(host: HostHandle) -> str { let _ = host; "" }
     fn metrics_read_layouts(host: HostHandle) -> str { let _ = host; "" }
@@ -240,6 +241,7 @@ pub layer Windows.Sim: Windows needs { WindowsSimControl } {
     fn close(host: HostHandle, wid: u64, pid: u64) -> bool { let _ = host; if pid == 0 { false } else { WindowsSimControl.record_op("close:$wid:$pid") } }
     fn minimize(host: HostHandle, wid: u64, pid: u64) -> bool { let _ = host; if pid == 0 { false } else { WindowsSimControl.record_op("min:$wid:$pid") } }
     fn quit_app(host: HostHandle, pid: u64) -> bool { let _ = host; if pid == 0 { false } else { WindowsSimControl.record_op("quit:$pid") } }
+    fn focus_workspace(host: HostHandle, id: u64) -> bool { let _ = host; WindowsSimControl.record_op("workspace:$id") }
     fn metrics_read(host: HostHandle) -> str { let _ = host; WindowsSimControl.get_metrics(0) }
     fn metrics_read_pairs(host: HostHandle) -> str { let _ = host; WindowsSimControl.get_metrics(1) }
     fn metrics_read_layouts(host: HostHandle) -> str { let _ = host; WindowsSimControl.get_metrics(2) }
@@ -438,7 +440,7 @@ test "windows sim drives enumeration, focus/close/minimize, frame placement, and
 
         let st = test_launcher(ViewMode.Windows, false)
         st.visible = true
-        windows_refresh(mut st.live.windows, host, st.run_mode(), "", 1000)
+        windows_refresh(mut st.live.windows, host, st.run_mode(), "", 1000, [])
         app_windows_on_ready(mut st, host, 1001)
         assert st.live.windows.items.len() == 2 && WindowsSimControl.request_count() == 2
 
@@ -629,7 +631,7 @@ test "top-level app_handle_key drives simulated Clipboard, Windows, and Clock on
             // (1) Windows: ⌘W closes the selected window through Windows.Sim; failure keeps it and toasts.
             let tsv = "WINS_V1\nWIN\t42\t1001\tcom.apple.Terminal\tTerminal\t/System/Applications/Utilities/Terminal.app\tzsh\t5\t0\nWIN\t43\t1002\tcom.apple.Safari\tSafari\t/Applications/Safari.app\tDocs\t1\t1\n"
             WindowsSimControl.set_windows_tsv(tsv)
-            windows_refresh(mut st.live.windows, host, st.run_mode(), "", 1000)
+            windows_refresh(mut st.live.windows, host, st.run_mode(), "", 1000, [])
             app_windows_on_ready(mut st, host, 1001)
             assert st.live.windows.items.len() == 2
 

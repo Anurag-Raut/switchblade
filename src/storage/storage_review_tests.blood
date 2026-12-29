@@ -123,7 +123,7 @@ test "Storage footer paints skip reasons and narrows cleanly when space is tight
         let folder_all = storage_review_render("1\tdone\t100\t2\t3\t0\t2\t1:1:1\nrow\t60\t1\tA\nrow\t40\t1\tB\n")
         assert vt_find_run(folder_all, "3 skipped: 1 needs permission, 1 unre…") is .Some(folder_run) && vt_rect(folder_run.rect).w == 281.0
 
-        let disk = storage_review_render(storage_demo(STORAGE_DISK, 1))
+        let disk = storage_review_render(storage_demo(storage_disk(), 1))
         assert vt_find_run(disk, "3 skipped: 2 need per…") is .Some(disk_run) && vt_rect(disk_run.rect).w == 173.0
 
         let empty = storage_review_render("1\tdone\t0\t0\t3\t0\t0\t1:1:1\n")

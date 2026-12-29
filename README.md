@@ -25,7 +25,8 @@ Linux needs glibc 2.38 or newer (`getconf GNU_LIBC_VERSION`). Make the AppImage 
 - **Answers:** type `20% off 150`, `72 F to C` or `3pm pst in est` and press Return to copy the result.
 - **Clipboard history:** find a clip by app or by day, or queue several and paste them together. It stays in files only your account can read, and skips password managers.
 - **Windows:** snap windows into place and switch between them.
-- **Storage and Uninstall** (macOS): see what fills your disk, and remove apps with the files they leave behind.
+- **Storage** (macOS and Linux): see what fills your disk, and move what you don’t need to the Trash.
+- **Uninstall** (macOS): remove apps with the files they leave behind.
 - **Everyday tools:** emoji, snippets, Quicklinks, translation, weather and timers.
 - **Extensions:** add commands with a text file, or write sandboxed WebAssembly plugins in Blood.
 - **Command line:** script the launcher with `switchblade ctl`, or connect an agent with `switchblade mcp`.

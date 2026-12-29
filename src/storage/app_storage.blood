@@ -180,7 +180,7 @@ priv fn app_storage_folder(mut st: LauncherState, mut vs: LauncherViewState, hos
 }
 
 priv fn app_storage_switch_root(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, disk: bool, now_s: i64) needs { AppServices } {
-    let path = if disk { STORAGE_DISK } else { storage_home(st) }
+    let path = if disk { storage_disk() } else { storage_home(st) }
     if st.storage.page.path == path { return () }
     app_storage_leave_page(st, mut vs, path, false)
     app_storage_stop(mut st, host)
@@ -190,7 +190,7 @@ priv fn app_storage_switch_root(mut st: LauncherState, mut vs: LauncherViewState
     LauncherViewState.clear_pointer(mut vs)
     st.selected = 0
     st.scroll_y = 0.0
-    app_storage_open_at(mut st, host, StoragePage { path, title: if disk { "Data volume" } else { "Home" } }, now_s)
+    app_storage_open_at(mut st, host, StoragePage { path, title: if disk { storage_disk_title(st.platform) } else { "Home" } }, now_s)
 }
 
 priv fn storage_actions(st: LauncherState) -> Vec<RowAction> {
@@ -198,7 +198,7 @@ priv fn storage_actions(st: LauncherState) -> Vec<RowAction> {
     if storage_selected(st.storage.page, st.selected) is .Some(t) {
         let folder = st.storage.page.rows[t.row].item.folder
         if folder { out.push(act_make(.Open, "Explore Folder", "folder", "↵")) }
-        out.push(act_make(.RevealInFinder, "Reveal in Finder", "magnifyingglass", if folder { "⌘↵" } else { "↵" }))
+        out.push(act_make(.RevealInFinder, storage_reveal_label(st.platform), "magnifyingglass", if folder { "⌘↵" } else { "↵" }))
         let marked = storage_is_marked(st.storage, st.storage.page.rows[t.row].item)
         if marked || (st.storage.page.status == StorageStatus.Ready && (!st.is_live() || st.storage.page.rows[t.row].item.inode != 0)) {
             out.push(act_make(.StorageMark, if marked { "Unmark" } else { "Mark for Trash" }, "checkmark.circle", "⌘D"))
@@ -208,7 +208,7 @@ priv fn storage_actions(st: LauncherState) -> Vec<RowAction> {
     if st.storage.cleanup.marks.len() > 0 { out.push(act_make(.StorageReview, "Review Marked Items", "trash", "⌘L")) }
     out.push(act_make(.StorageRefresh, "Rescan", "arrow.clockwise", "⌘R"))
     out.push(act_make(.StorageHome, "Scan Home Folder", "house", ""))
-    out.push(act_make(.StorageDisk, "Scan Data Volume", "internaldrive", ""))
+    out.push(act_make(.StorageDisk, if st.platform.is_linux() { "Scan Disk" } else { "Scan Data Volume" }, "internaldrive", ""))
     out
 }
 
@@ -221,12 +221,13 @@ priv fn app_storage_activate(mut st: LauncherState, mut vs: LauncherViewState, h
         app_storage_folder(mut st, mut vs, host, next)
         return ()
     }
-    let path = storage_target_path(st.storage.page, target)
+    let scanned = storage_target_path(st.storage.page, target)
+    let path = if st.platform.is_linux() { storage_local_path(scanned) } else { scanned }
     if action is RowActionKind.CopyPath {
         host_write_clipboard(host, path)
         app_set_toast(mut st, "Path copied", now_ns)
     } else if !st.is_live() {
-        app_set_toast(mut st, "Reveal in Finder", now_ns)
+        app_set_toast(mut st, storage_reveal_label(st.platform), now_ns)
     } else if open_path_ok(path, true) {
         app_hide(mut st, host)
     } else {
@@ -247,8 +248,8 @@ priv fn app_storage_action(mut st: LauncherState, mut vs: LauncherViewState, hos
         app_storage_request(mut st, host, now_epoch_s())
     } else if action is RowActionKind.StorageHome | RowActionKind.StorageDisk {
         let disk = action is RowActionKind.StorageDisk
-        let path = if disk { STORAGE_DISK } else { storage_home(st) }
-        app_storage_folder(mut st, mut vs, host, StoragePage { path, title: if disk { "Data volume" } else { "Home" } })
+        let path = if disk { storage_disk() } else { storage_home(st) }
+        app_storage_folder(mut st, mut vs, host, StoragePage { path, title: if disk { storage_disk_title(st.platform) } else { "Home" } })
     } else if storage_selected(st.storage.page, st.selected) is .Some(t) {
         app_storage_activate(mut st, mut vs, host, t, action, now_ns)
     }

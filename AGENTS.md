@@ -20,7 +20,7 @@ A native launcher for macOS arm64, Linux x86_64 and Windows 11 x64, written in *
 - `check`, `build` and `test` pick up source edits by themselves.
 - The compiler and its `std-store` ship together. Move any old top-level `std/` aside before building.
 - [docs/SIMULATION.md](docs/SIMULATION.md) covers replaying a failed interaction test.
-- `test.sh` doesn't run every native macOS test. After changing one of these areas, run `scripts/test-storage.sh`, `scripts/test-launcher-import.sh`, or the command at the top of `tests/ax_selection_mac.m` or `tests/open_dialog.m`.
+- `test.sh` doesn't run every native macOS test. After changing one of these areas, run `scripts/test-storage.sh` (macOS and Linux), `scripts/test-launcher-import.sh`, or the command at the top of `tests/ax_selection_mac.m` or `tests/open_dialog.m`.
 
 ## Inspect the UI offscreen
 

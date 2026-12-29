@@ -121,8 +121,8 @@ test "Storage hides mid-scan without discarding already cached scans" {
 test "Storage trash invalidates affected cached entries and keeps unrelated siblings" {
     let t0: i64 = 1_700_000_000
     let s = StorageState { page: StoragePage { path: "/Users/fixture/Downloads", title: "Downloads" } }
-    s.cache_put(storage_cache_fixture(STORAGE_DISK, "Data volume", 900), true, t0)
-    s.cache_put(storage_cache_fixture("$STORAGE_DISK/Users/fixture", "fixture", 500), true, t0)
+    s.cache_put(storage_cache_fixture(storage_disk(), "Data volume", 900), true, t0)
+    s.cache_put(storage_cache_fixture("${storage_disk()}/Users/fixture", "fixture", 500), true, t0)
     s.cache_put(storage_cache_fixture("/Users/fixture", "Home", 500), true, t0)
     s.cache_put(storage_cache_fixture("/Users/fixture/Downloads", "Downloads", 200), true, t0)
     s.cache_put(storage_cache_fixture("/Users/fixture/Downloads/Old", "Old", 100), true, t0)
@@ -141,8 +141,8 @@ test "Storage trash invalidates affected cached entries and keeps unrelated sibl
     s.request = 4
     s.cleanup.moving = true
     assert s.finish_trash("4\ttrash\t1\n") == Option<u64>.Some(1)
-    assert s.cache_get(STORAGE_DISK, true, t0) is .None
-    assert s.cache_get("$STORAGE_DISK/Users/fixture", true, t0) is .None
+    assert s.cache_get(storage_disk(), true, t0) is .None
+    assert s.cache_get("${storage_disk()}/Users/fixture", true, t0) is .None
     assert s.cache_get("/Users/fixture", true, t0) is .None
     assert s.cache_get("/Users/fixture/Downloads", true, t0) is .None
     assert s.cache_get("/Users/fixture/Downloads/Old", true, t0) is .None
@@ -192,12 +192,12 @@ test "Storage Home and Disk root switcher toggles via pill click and Tab and reu
             assert st.storage.page.path == "/Demo/Library" && st.storage.parents.len() == 1
             let rr = storage_root_rect()
             app_handle_mouse_down(mut st, mut vs, host, rr.x + rr.w * 0.75, rr.y + rr.h * 0.5, 0, 102)
-            assert st.storage.page.path == STORAGE_DISK && storage_is_disk_path(st.storage.page.path)
+            assert st.storage.page.path == storage_disk() && storage_is_disk_path(st.storage.page.path)
             assert st.storage.parents.len() == 0
 
             // Clicking the already-active Disk root is a no-op; Tab toggles back to Home.
             app_handle_mouse_down(mut st, mut vs, host, rr.x + rr.w * 0.75, rr.y + rr.h * 0.5, 0, 103)
-            assert st.storage.page.path == STORAGE_DISK && st.storage.parents.len() == 0
+            assert st.storage.page.path == storage_disk() && st.storage.parents.len() == 0
             app_handle_key(mut st, mut vs, host, KEY_TAB, 0, 104)
             assert st.storage.page.path == "/Demo" && st.storage.parents.len() == 0
 
@@ -214,7 +214,7 @@ test "Storage Home and Disk root switcher toggles via pill click and Tab and reu
             let t0: i64 = 1_700_000_000
             let home_path = storage_home(live)
             live.storage.cache_put(storage_cache_fixture(home_path, "Home", 123), true, t0)
-            live.storage.cache_put(storage_cache_fixture(STORAGE_DISK, "Data volume", 456), true, t0)
+            live.storage.cache_put(storage_cache_fixture(storage_disk(), "Data volume", 456), true, t0)
             app_storage_enter_at(mut live, host, t0 + 1)
             assert live.storage.page.status == StorageStatus.Ready && live.storage.page.total == 123
             app_storage_switch_root(mut live, mut vs, host, true, t0 + 2)

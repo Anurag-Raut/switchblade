@@ -738,15 +738,12 @@ uint64_t switchblade_mac_snippets_apply(uint64_t h, const uint8_t *t, uint64_t t
 uint64_t switchblade_mac_set_hotkey_recorder(uint64_t host, uint64_t enabled);
 uint64_t switchblade_mac_set_summon_keys(uint64_t h, uint64_t k, uint64_t m) { (void)h;(void)k;(void)m; return 0; }
 uint64_t switchblade_mac_set_cmd_tab_switcher(uint64_t h, uint64_t e) { (void)h;(void)e; return 0; }
-uint64_t switchblade_mac_storage_scan(uint64_t h, const uint8_t *p, uint64_t l) { (void)h;(void)p;(void)l; return 0; }
 uint64_t switchblade_mac_import_review(uint64_t h, const uint8_t *p, uint64_t n, uint64_t r, uint64_t s, uint64_t e) {
     (void)h; (void)p; (void)n; (void)r; (void)s; (void)e;
     return 0;
 }
 
-uint64_t switchblade_mac_storage_trash(uint64_t h, const uint8_t *p, uint64_t l) { (void)h;(void)p;(void)l; return 0; }
 uint64_t switchblade_mac_system_is_dark(void) { return os_lin_theme_at_launch() ? 1u : 0u; }
-uint64_t switchblade_mac_storage_read(uint64_t h, uint8_t *b, uint64_t c) { (void)h;(void)b;(void)c; return 0; }
 uint64_t switchblade_mac_uninstall_scan(uint64_t h, const uint8_t *p, uint64_t l) { (void)h;(void)p;(void)l; return 0; }
 uint64_t switchblade_mac_uninstall_read(uint64_t h, uint8_t *b, uint64_t c) { (void)h;(void)b;(void)c; return 0; }
 uint64_t switchblade_mac_uninstall_exec(uint64_t h, const uint8_t *p, uint64_t l) { (void)h;(void)p;(void)l; return 0; }

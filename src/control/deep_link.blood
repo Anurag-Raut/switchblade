@@ -193,7 +193,8 @@ priv fn deep_link_view_support(mode: ViewMode) -> PlatformSupport {
         | ViewMode.Translate | ViewMode.Onboarding | ViewMode.Speedtest | ViewMode.Plugin | ViewMode.Windows => PlatformSupport.All
         ViewMode.Camera | ViewMode.Schedule | ViewMode.Bluetooth | ViewMode.Tabs
         | ViewMode.MenuItems | ViewMode.AppIcon | ViewMode.Contacts => PlatformSupport.MacAndWindows
-        ViewMode.Storage | ViewMode.Uninstall => PlatformSupport.MacOnly
+        ViewMode.Storage => PlatformSupport.MacAndLinux
+        ViewMode.Uninstall => PlatformSupport.MacOnly
     }
 }
 

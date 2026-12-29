@@ -453,7 +453,7 @@ pub fn render_storage_view(mut vs: LauncherViewState, st: LauncherState, options
             hints.push(FooterHint { label: "Explore", keys: ["↵"], primary: true })
             hints.push(FooterHint { label: "Reveal", keys: ["⌘", "↵"] })
         } else {
-            hints.push(FooterHint { label: "Show in Finder", keys: ["↵"], primary: true })
+            hints.push(FooterHint { label: if st.platform.is_linux() { "Show in Folder" } else { "Show in Finder" }, keys: ["↵"], primary: true })
         }
         let marked = storage_is_marked(st.storage, p.rows[t.row].item)
         if marked || (p.status == StorageStatus.Ready && (!st.is_live() || p.rows[t.row].item.inode != 0)) {

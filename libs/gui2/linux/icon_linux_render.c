@@ -531,6 +531,15 @@ void sb_icon_draw_sf_symbol(cairo_t *cr, const char *name, uint32_t px_w, uint32
         cairo_curve_to(cr, 12.5, 16.5, 13.8, 12.0, 15.2, 14.0);
         cairo_curve_to(cr, 16.2, 15.5, 17.5, 15.5, 20.0, 15.0);
         cairo_stroke(cr);
+    } else if (sym_has(name, "chart.pie")) {
+        cairo_arc(cr, 11.0, 13.0, 7.5, 0, 1.5 * pi); cairo_line_to(cr, 11.0, 13.0); cairo_close_path(cr);
+        if (sym_has(name, "fill")) cairo_fill(cr); else cairo_stroke(cr);
+        cairo_arc(cr, 13.5, 10.5, 7.0, 1.5 * pi, 2.0 * pi); cairo_line_to(cr, 13.5, 10.5); cairo_close_path(cr);
+        if (sym_has(name, "fill")) cairo_fill(cr); else cairo_stroke(cr);
+    } else if (sym_eq(name, "house") || sym_has(name, "house.")) {
+        cairo_move_to(cr, 3.5, 12.0); cairo_line_to(cr, 12.0, 4.5); cairo_line_to(cr, 20.5, 12.0); cairo_stroke(cr);
+        cairo_move_to(cr, 6.0, 10.5); cairo_line_to(cr, 6.0, 19.5); cairo_line_to(cr, 18.0, 19.5); cairo_line_to(cr, 18.0, 10.5);
+        cairo_stroke(cr);
     } else if (sym_has(name, "ladybug") || sym_has(name, "ant")) {
         cairo_arc(cr, 12.0, 13.5, 5.2, 0, 2.0 * pi); cairo_stroke(cr);
         cairo_arc(cr, 12.0, 7.2, 2.4, pi, 2.0 * pi); cairo_fill(cr);

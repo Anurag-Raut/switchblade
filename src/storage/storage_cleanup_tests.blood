@@ -8,7 +8,7 @@ test "Storage marks follow a path across filters, replace descendants and keep s
     assert c.toggle("/Demo/A", item) == ""
     assert c.marks.len() == 2 && c.total() == 82
     assert c.toggle("/Demo/A/C", item) == "Already in a marked folder"
-    assert storage_local_path("/System/Volumes/Data/Users/test/A") == "/Users/test/A"
+    assert storage_local_path("${storage_disk()}/Users/test/A") == "/Users/test/A"
     assert c.records() == "2\t8\t1\t/Demo/AX\n2\t8\t1\t/Demo/A"
     assert c.toggle("/Demo/A", item) == "" && c.marks.len() == 1
     assert c.toggle("/Demo/B\nC", item) == "" && c.records() == ""

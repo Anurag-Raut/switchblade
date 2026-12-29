@@ -17,7 +17,8 @@ pub struct StorageCleanup {
 }
 
 priv fn storage_local_path(path: str) -> str {
-    if path.starts_with("$STORAGE_DISK/") { path[STORAGE_DISK.len()..path.len()].clone() } else { path.clone() }
+    let disk = storage_disk()
+    if path.starts_with("$disk/") { path[disk.len()..path.len()].clone() } else { path.clone() }
 }
 
 pub fn StorageCleanup.index(c: StorageCleanup, path: str) -> Option<u64> {

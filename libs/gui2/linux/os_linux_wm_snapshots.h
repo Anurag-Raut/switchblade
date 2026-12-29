@@ -99,8 +99,48 @@ static void *wm_snap_run(void *arg) {
     return NULL;
 }
 
+static uint64_t g_wm_events_host;
+
+// Posts WINDOWS_READY whenever Hyprland reports a workspace or window change.
+static void *wm_events_run(void *arg) {
+    (void)arg;
+    const char *rt = getenv("XDG_RUNTIME_DIR"), *his = getenv("HYPRLAND_INSTANCE_SIGNATURE");
+    char path[256];
+    int n = snprintf(path, sizeof(path), "%s/hypr/%s/.socket2.sock", rt ? rt : "", his ? his : "");
+    int fd = n > 0 && (size_t)n < sizeof(path) ? wm_unix_connect(path) : -1;
+    FILE *f = fd >= 0 ? fdopen(fd, "r") : NULL;
+    if (!f) {
+        if (fd >= 0) close(fd);
+        return NULL;
+    }
+    static const char *const names[] = { "workspacev2>>", "focusedmonv2>>", "openwindow>>", "closewindow>>", "movewindowv2>>" };
+    // wm_unix_connect sets a one second timeout; events may be hours apart.
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &(struct timeval){ 0 }, sizeof(struct timeval));
+    char *line = NULL;
+    size_t cap = 0;
+    while (getline(&line, &cap, f) > 0) {
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+            if (strncmp(line, names[i], strlen(names[i])) != 0) continue;
+            gui2_linux_shell_post_menu(g_wm_events_host, SWITCHBLADE_MENU_WINDOWS_READY, 0);
+            break;
+        }
+    }
+    free(line);
+    fclose(f);
+    return NULL;
+}
+
+static void wm_events_start(void) {
+    pthread_t th;
+    if (pthread_create(&th, NULL, wm_events_run, NULL) == 0) pthread_detach(th);
+}
+
 uint64_t switchblade_mac_windows_request(uint64_t host) {
-    if (gui2_linux_shell_is_headless(host) || wm_backend() != WM_HYPRLAND || !os_lin_has_cmd("grim")) return 0;
+    if (gui2_linux_shell_is_headless(host) || wm_backend() != WM_HYPRLAND) return 0;
+    static pthread_once_t events_once = PTHREAD_ONCE_INIT;
+    g_wm_events_host = host;
+    pthread_once(&events_once, wm_events_start);
+    if (!os_lin_has_cmd("grim")) return 0;
     pthread_mutex_lock(&g_wm_snap.mu);
     bool start = !g_wm_snap.busy;
     if (start) {

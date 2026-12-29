@@ -124,6 +124,15 @@ priv fn workspace_windows(snap: WinLinuxSnapshot, apps: Vec<AppRecord>) -> Vec<O
     out
 }
 
+/// Take the compositor's windows and active workspace; the selection follows a workspace change.
+priv fn workspaces_apply(mut w: WindowsState, snap: WinLinuxSnapshot, apps: Vec<AppRecord>) {
+    w.items = workspace_windows(snap, apps)
+    if w.active_workspace != snap.active_workspace {
+        w.active_workspace = snap.active_workspace
+        w.tile = workspace_grid_start(w)
+    }
+}
+
 /// Read windows and workspaces for the start screen, and queue fresh window pictures.
 priv fn app_workspaces_refresh(mut st: LauncherState, host: HostHandle) needs { AppServices, std.sys.Clock } {
     if !std.os.linux() || !st.is_live() { return () }
@@ -133,11 +142,12 @@ priv fn app_workspaces_refresh(mut st: LauncherState, host: HostHandle) needs { 
 
 /// The panel holds the keyboard while it shows, so it hides before Hyprland moves the focus.
 priv fn app_workspace_show(mut st: LauncherState, host: HostHandle, i: u64, now_ns: u64) needs { AppServices, std.sys.Clock } {
+    let shown = st.live.windows.active_workspace == i + 1
     app_hide(mut st, host)
-    if !host_workspace_focus(host, i + 1) { app_notify_hud(mut st, host, "Couldn't switch workspace", AUDIO_TOAST_TTL_MS, now_ns) }
+    if !shown && !host_workspace_focus(host, i + 1) { app_notify_hud(mut st, host, "Couldn't switch workspace", AUDIO_TOAST_TTL_MS, now_ns) }
 }
 
-/// Arrow keys move through the grid and Return opens a workspace. False when Root should take the key.
+/// Arrow keys switch workspace behind the open panel and Return closes it. False when Root should take the key.
 priv fn app_workspace_key(mut st: LauncherState, host: HostHandle, key: u32, mods: KeyMods, now_ns: u64) -> bool needs { AppServices, std.sys.Clock } {
     let cur = st.live.windows.tile
     if key == KEY_RETURN {
@@ -147,6 +157,7 @@ priv fn app_workspace_key(mut st: LauncherState, host: HostHandle, key: u32, mod
     let next = step_grid_index(cur, WORKSPACE_COUNT, WORKSPACE_COLS, 0, 2, key, mods)
     if next != cur {
         st.live.windows.tile = next
+        if host_workspace_focus(host, next + 1) { st.live.windows.active_workspace = next + 1 }
         st.dirty = true
     }
     key == KEY_LEFT || key == KEY_RIGHT || (NavStep.for_key(key, mods) is .Some)

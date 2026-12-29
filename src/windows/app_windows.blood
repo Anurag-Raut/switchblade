@@ -18,8 +18,7 @@ priv fn windows_refresh(mut w: WindowsState, host: HostHandle, run_mode: RunMode
         let snap = win_linux_parse(host_window_metrics_read(host))
         if snap.backend is WinLinuxBackend.Hyprland {
             w.has_workspaces = true
-            w.active_workspace = snap.active_workspace
-            w.items = workspace_windows(snap, apps)
+            workspaces_apply(mut w, snap, apps)
             w.status = WindowsStatus.Ready
             w.last_fetched_s = now_s
             w.filtered = windows_filter(w.items, query, w.same_app_pid)
@@ -56,13 +55,19 @@ priv fn windows_selected_win(w: WindowsState) -> Option<OpenWindow> {
     Option<OpenWindow>.None
 }
 
-/// Apply a finished `MENU_WINDOWS_READY` pass; honours deferred Cmd+Tab steps and ultra-fast
+/// Apply a finished `MENU_WINDOWS_READY` pass (on Hyprland also posted when a workspace or window changes); honours deferred Cmd+Tab steps and ultra-fast
 /// tap-and-release commits that arrived before the first enumeration completed.
 priv fn app_windows_on_ready(mut st: LauncherState, host: HostHandle, now_s: i64) needs { AppServices, std.sys.Clock } {
     let raw = host_windows_read(host)
     if st.live.windows.has_workspaces {
-        st.live.windows.snap_prev = st.live.windows.snap_prefix.clone()
-        st.live.windows.snap_prefix = raw
+        if raw != st.live.windows.snap_prefix {
+            st.live.windows.snap_prev = st.live.windows.snap_prefix.clone()
+            st.live.windows.snap_prefix = raw
+        }
+        if st.visible {
+            let snap = win_linux_parse(host_window_metrics_read(host))
+            if snap.backend is WinLinuxBackend.Hyprland { workspaces_apply(mut st.live.windows, snap, st.catalog.cat.apps) }
+        }
         st.dirty = true
         return ()
     }

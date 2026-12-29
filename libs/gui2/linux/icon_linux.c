@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 
 #define ICON_MAP_CAP 2048u
+#define ICON_THUMB_MAX_PX 1600u
 
 typedef struct {
     uint64_t key;
@@ -383,18 +384,13 @@ static bool draw_emoji_ft(Gui2LinuxIcon *ic, cairo_t *cr, const uint8_t *utf8, u
 }
 
 static IconEntry *atlas_get_or_raster(
-    Gui2LinuxIcon *ic, uint8_t base_kind, uint8_t weight, uint16_t size_milli, float scale,
+    Gui2LinuxIcon *ic, uint8_t base_kind, uint8_t weight, uint16_t size_milli,
     const uint8_t *str, uint32_t slen, uint32_t px_w, uint32_t px_h
 ) {
     if (px_w < 2u) px_w = 2u;
     if (px_h < 2u) px_h = 2u;
     if (base_kind == GUI2_ICON_THUMB) {
-        uint32_t mx = px_w > px_h ? px_w : px_h;
-        if (mx > 512u) {
-            double sc = 512.0 / (double)mx;
-            px_w = (uint32_t)fmax(8.0, round((double)px_w * sc));
-            px_h = (uint32_t)fmax(8.0, round((double)px_h * sc));
-        }
+        if (px_w > ICON_THUMB_MAX_PX || px_h > ICON_THUMB_MAX_PX) return NULL;
     } else {
         if (px_w > 256u) px_w = 256u;
         if (px_h > 256u) px_h = 256u;
@@ -461,8 +457,7 @@ static IconEntry *atlas_get_or_raster(
         sb_icon_cairo_rrect(cr, pad, pad + (double)px_h * 0.14, (double)px_w - pad * 2.0, (double)px_h * 0.72, (double)px_w * 0.14);
         cairo_fill(cr);
     } else if (base_kind == GUI2_ICON_THUMB) {
-        double r_pt = (size_milli > 0u) ? ((double)size_milli / 16.0) : 8.0;
-        if (!sb_icon_draw_thumb_png_cover(cr, nbuf, px_w, px_h, r_pt * (double)scale)) {
+        if (!sb_icon_draw_thumb(cr, nbuf, px_w, px_h)) {
             cairo_destroy(cr);
             cairo_surface_destroy(surf);
             return NULL;
@@ -553,7 +548,7 @@ uint32_t gui2_linux_icon_shape_runs(
         if (ir->byte_len > 0 && (uint64_t)ir->byte_off + ir->byte_len > text_len) continue;
         if (base_kind == GUI2_ICON_PREWARM) {
             if (ir->byte_len > 0) {
-                (void)atlas_get_or_raster(ic, GUI2_ICON_FILE_PATH, 0, 0, scale, text_bytes + ir->byte_off, ir->byte_len, 64u, 64u);
+                (void)atlas_get_or_raster(ic, GUI2_ICON_FILE_PATH, 0, 0, text_bytes + ir->byte_off, ir->byte_len, 64u, 64u);
             }
             continue;
         }
@@ -563,7 +558,7 @@ uint32_t gui2_linux_icon_shape_runs(
         uint32_t px_w = (uint32_t)fmaxf(2.0f, roundf(ir->rect[2] * scale));
         uint32_t px_h = (uint32_t)fmaxf(2.0f, roundf(ir->rect[3] * scale));
         const uint8_t *str = (ir->byte_len > 0) ? (text_bytes + ir->byte_off) : (const uint8_t *)"";
-        IconEntry *e = atlas_get_or_raster(ic, base_kind, ir->weight, ir->size_milli, scale, str, ir->byte_len, px_w, px_h);
+        IconEntry *e = atlas_get_or_raster(ic, base_kind, ir->weight, ir->size_milli, str, ir->byte_len, px_w, px_h);
         if (!e) continue;
 
         uint32_t clip_ix;
@@ -592,6 +587,10 @@ uint32_t gui2_linux_icon_shape_runs(
     if (out_atlas_dirty) *out_atlas_dirty = ic->dirty;
     ic->dirty = false;
     return in_n - inst_start;
+}
+
+bool gui2_linux_icon_atlas_full(const Gui2LinuxIcon *ic) {
+    return ic && ic->reset_pending;
 }
 
 const uint8_t *gui2_linux_icon_atlas_pixels(const Gui2LinuxIcon *ic) {

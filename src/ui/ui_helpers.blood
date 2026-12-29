@@ -390,7 +390,13 @@ priv fn materialize_host_media(
                     ui.Rect { x: (rect.x + (rect.w - fw) * 0.5).floor(), y: (rect.y + (rect.h - fh) * 0.5).floor(), w: fw, h: fh }
                 } else { rect }
                 let img_a: f32 = if base == ICON_GIF_THUMB { 1.0 } else { alpha_f }
-                encode_image_uv(mut fb, draw_r, clip, img_id, 0.0, 0.0, 1.0, 1.0, ov_flag, img_a)
+                if std.os.linux() {
+                    // The Linux renderer has no image pipeline, so previews draw from its icon atlas.
+                    icons[w_ix] = ui.icon_run(draw_r, clip, ic.byte_off, ic.byte_len, ic.size_milli.to_f32() / 16.0, ICON_THUMB | ov, 0, 0, 0, 0, a8)
+                    w_ix = w_ix + 1
+                } else {
+                    encode_image_uv(mut fb, draw_r, clip, img_id, 0.0, 0.0, 1.0, 1.0, ov_flag, img_a)
+                }
             } else if base == ICON_CONTACT {
                 let (off, len) = uh_push_lit(mut text, "person.crop.circle")
                 let glyph = rect.inset(if rect.w > 20.0 { 4.0 } else { 2.5 })

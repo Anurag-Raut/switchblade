@@ -203,9 +203,15 @@ void gui2_linux_gpu_release_hidden(Gui2LinuxGpu *g);
 // the icons that actually moved. Both run on the render thread (the main thread that drains wakes).
 void gui2_linux_icon_evict_path(Gui2LinuxIcon *ic, const uint8_t *path, uint32_t len);
 void gui2_linux_icon_invalidate_all(Gui2LinuxIcon *ic);
+bool gui2_linux_icon_atlas_full(const Gui2LinuxIcon *ic);
 void gui2_linux_gpu_evict_icon_path(Gui2LinuxGpu *g, const uint8_t *path, uint32_t len);
 void gui2_linux_gpu_invalidate_all_icons(Gui2LinuxGpu *g);
 void gui2_linux_shell_evict_icons(uint64_t host, const uint8_t *path, uint32_t len, bool all);
+
+// Image previews (thumb_linux.c): packed DesktopHost.resolve_thumb handle, or 0 while decoding.
+uint64_t gui2_linux_thumb_resolve(uint64_t host, const uint8_t *path, uint64_t len, bool fit,
+                                  float w_pt, float h_pt, float radius_pt, float scale);
+void     gui2_linux_thumb_evict(const uint8_t *path, uint64_t len);
 
 #define GUI2_LINUX_MAX_APP_DIRS 24
 typedef struct {

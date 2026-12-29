@@ -143,11 +143,16 @@ uint64_t gui2_linux_gpu_render(
     if (icon_count > 0u && icons) {
         if (!g->icon) g->icon = gui2_linux_icon_create();
         if (g->icon) {
-            base_i_count = gui2_linux_icon_shape_runs(g->icon, icons, icon_count, text_bytes, text_len, false, g->scale, g->icon_scratch, 0, MAX_ICONS, g->clip_scratch, &clip_n, MAX_CLIPS, frame_clips, &icon_dirty);
-            bool icon_dirty2 = false;
-            ov_i_start = base_i_count;
-            ov_i_count = gui2_linux_icon_shape_runs(g->icon, icons, icon_count, text_bytes, text_len, true, g->scale, g->icon_scratch, ov_i_start, MAX_ICONS, g->clip_scratch, &clip_n, MAX_CLIPS, frame_clips, &icon_dirty2);
-            icon_dirty = icon_dirty || icon_dirty2;
+            // A frame that fills the atlas is shaped once more on an empty one, so no icon stays blank.
+            for (int pass = 0; pass < 2; pass++) {
+                clip_n = frame_clips;
+                base_i_count = gui2_linux_icon_shape_runs(g->icon, icons, icon_count, text_bytes, text_len, false, g->scale, g->icon_scratch, 0, MAX_ICONS, g->clip_scratch, &clip_n, MAX_CLIPS, frame_clips, &icon_dirty);
+                bool icon_dirty2 = false;
+                ov_i_start = base_i_count;
+                ov_i_count = gui2_linux_icon_shape_runs(g->icon, icons, icon_count, text_bytes, text_len, true, g->scale, g->icon_scratch, ov_i_start, MAX_ICONS, g->clip_scratch, &clip_n, MAX_CLIPS, frame_clips, &icon_dirty2);
+                icon_dirty = icon_dirty || icon_dirty2;
+                if (!gui2_linux_icon_atlas_full(g->icon)) break;
+            }
         }
     }
 

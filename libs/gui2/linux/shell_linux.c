@@ -631,10 +631,16 @@ uint64_t switchblade_mac_start_drag(uint64_t host) { (void)host; return 0; }
 uint64_t switchblade_mac_headless_step(uint64_t host) { (void)host; return 0; }
 uint64_t switchblade_mac_sync_frame(uint64_t host) { (void)host; return 0; }
 uint64_t switchblade_mac_resolve_thumb(uint64_t host, uint64_t kind, const uint8_t *spec, uint64_t spec_len, uint64_t w_pt_milli, uint64_t h_pt_milli, uint64_t radius_milli) {
-    (void)host; (void)kind; (void)spec; (void)spec_len; (void)w_pt_milli; (void)h_pt_milli; (void)radius_milli; return 0;
+    if (kind != SWITCHBLADE_THUMB_MINI && kind != SWITCHBLADE_THUMB_CARD && kind != SWITCHBLADE_THUMB_PREVIEW) return 0;
+    BORROW_SHELL(s, host);
+    if (!s) return 0;
+    return gui2_linux_thumb_resolve(host, spec, spec_len, kind == SWITCHBLADE_THUMB_PREVIEW,
+                                    (float)w_pt_milli / 16.0f, (float)h_pt_milli / 16.0f, (float)radius_milli / 16.0f, s->scale);
 }
 uint64_t switchblade_mac_evict_thumb(uint64_t host, const uint8_t *path, uint64_t path_len) {
-    (void)host; (void)path; (void)path_len; return 0;
+    gui2_linux_thumb_evict(path, path_len);
+    gui2_linux_shell_evict_icons(host, path, (uint32_t)path_len, false);
+    return 1;
 }
 
 static void destroy_shell(LinuxShell *s) {

@@ -619,13 +619,13 @@ static cairo_status_t cairo_stdio_read(void *closure, unsigned char *data, unsig
     return fread(data, 1, length, fp) == length ? CAIRO_STATUS_SUCCESS : CAIRO_STATUS_READ_ERROR;
 }
 
-static cairo_surface_t *load_capped_png_surface(const char *path) {
+cairo_surface_t *sb_icon_load_png(const char *path, int64_t max_bytes, uint32_t max_dim) {
     if (!path || !path[0]) return NULL;
     FILE *fp = fopen(path, "rb");
     if (!fp) return NULL;
     struct stat st;
     if (fstat(fileno(fp), &st) != 0 || !S_ISREG(st.st_mode) ||
-        st.st_size < 24 || st.st_size > ICON_MAX_FILE_BYTES) {
+        st.st_size < 24 || st.st_size > max_bytes) {
         fclose(fp);
         return NULL;
     }
@@ -643,7 +643,7 @@ static cairo_surface_t *load_capped_png_surface(const char *path) {
                  ((uint32_t)hdr[18] << 8)  |  (uint32_t)hdr[19];
     uint32_t h = ((uint32_t)hdr[20] << 24) | ((uint32_t)hdr[21] << 16) |
                  ((uint32_t)hdr[22] << 8)  |  (uint32_t)hdr[23];
-    if (w == 0 || w > ICON_MAX_PNG_DIM || h == 0 || h > ICON_MAX_PNG_DIM) {
+    if (w == 0 || w > max_dim || h == 0 || h > max_dim) {
         fclose(fp);
         return NULL;
     }
@@ -656,7 +656,7 @@ static cairo_surface_t *load_capped_png_surface(const char *path) {
     }
     int iw = cairo_image_surface_get_width(img);
     int ih = cairo_image_surface_get_height(img);
-    if (iw <= 0 || ih <= 0 || (uint32_t)iw > ICON_MAX_PNG_DIM || (uint32_t)ih > ICON_MAX_PNG_DIM) {
+    if (iw <= 0 || ih <= 0 || (uint32_t)iw > max_dim || (uint32_t)ih > max_dim) {
         cairo_surface_destroy(img);
         return NULL;
     }
@@ -707,7 +707,7 @@ bool sb_icon_try_draw_svg_or_png(cairo_t *cr, const char *path, uint32_t px_w, u
         return ok;
     }
     if (len > 4 && strcmp(use_path + len - 4, ".png") == 0) {
-        cairo_surface_t *img = load_capped_png_surface(use_path);
+        cairo_surface_t *img = sb_icon_load_png(use_path, ICON_MAX_FILE_BYTES, ICON_MAX_PNG_DIM);
         if (!img) return false;
         int iw = cairo_image_surface_get_width(img);
         int ih = cairo_image_surface_get_height(img);
@@ -720,25 +720,4 @@ bool sb_icon_try_draw_svg_or_png(cairo_t *cr, const char *path, uint32_t px_w, u
         return true;
     }
     return false;
-}
-
-bool sb_icon_draw_thumb_png_cover(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h, double rad_px) {
-    cairo_surface_t *img = load_capped_png_surface(path);
-    if (!img) return false;
-    int iw = cairo_image_surface_get_width(img);
-    int ih = cairo_image_surface_get_height(img);
-    double r = fmin(rad_px, fmin((double)px_w, (double)px_h) * 0.5);
-    cairo_save(cr);
-    sb_icon_cairo_rrect(cr, 0.0, 0.0, (double)px_w, (double)px_h, r);
-    cairo_clip(cr);
-    double sc = fmax((double)px_w / (double)iw, (double)px_h / (double)ih);
-    double dw = (double)iw * sc, dh = (double)ih * sc;
-    cairo_translate(cr, ((double)px_w - dw) * 0.5, ((double)px_h - dh) * 0.5);
-    cairo_scale(cr, sc, sc);
-    cairo_set_source_surface(cr, img, 0, 0);
-    cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
-    cairo_paint(cr);
-    cairo_restore(cr);
-    cairo_surface_destroy(img);
-    return true;
 }

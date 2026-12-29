@@ -22,4 +22,7 @@ void sb_icon_cairo_rrect(cairo_t *cr, double x, double y, double w, double h, do
 void sb_icon_draw_sf_symbol(cairo_t *cr, const char *name, uint32_t px_w, uint32_t px_h, uint8_t weight);
 void sb_icon_draw_app_tile(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h);
 bool sb_icon_try_draw_svg_or_png(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h);
-bool sb_icon_draw_thumb_png_cover(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h, double rad_px);
+cairo_surface_t *sb_icon_load_png(const char *path, int64_t max_bytes, uint32_t max_dim);
+
+// thumb_linux.c
+bool sb_icon_draw_thumb(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h);

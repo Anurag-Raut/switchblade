@@ -347,9 +347,11 @@ priv fn build_root_rows(
     build_root_rows_borrowed(cat, idx, cmds, emojis, quicklinks, snippets, scripts, procs, ctx.panes, ctx.oc_sessions, ctx.exts, RateTable.offline(), usage, overrides, query, scope, ctx)
 }
 
-/// A plain Root search lists up to `ROOT_EMOJI_MAX` emojis after its `ROOT_EMOJI_AFTER` best rows.
+/// A plain Root search lists up to `ROOT_EMOJI_MAX` emojis after its `ROOT_EMOJI_AFTER` best rows,
+/// above fuzzy guesses. An emoji picked before for the same query ranks with the other learned rows.
 priv const ROOT_EMOJI_MAX: u64 = 4
 priv const ROOT_EMOJI_AFTER: u64 = 3
+priv const ROOT_EMOJI_SCAN: u64 = 64
 
 priv fn build_root_rows_borrowed(
     cat: CatalogIndex, idx: SearchIndex, cmds: Vec<SystemCmd>, emojis: Vec<EmojiEntry>,
@@ -606,12 +608,24 @@ priv fn build_root_rows_borrowed(
         }
     }
     if scope is SearchScope.Root && !has_inline_answer && q_trim.len() >= 3 {
-        let at = std.num.min(ranked.len(), ROOT_EMOJI_AFTER)
-        for h in search_emojis(emojis, q_trim, usage, ctx.now_s, ROOT_EMOJI_MAX) {
-            // Name and keyword matches only: fuzzy hits would put an emoji under most words.
-            if h.score < EMOJI_SCORE_KW_PREFIX { break () }
-            let _ = (try ranked.insert(at, row_from_emoji(emojis[h.emoji_idx]))).ok()
-            at = at + 1
+        let at = for i: u64 in 0..std.num.min(ranked.len(), ROOT_EMOJI_AFTER) {
+            if ranked[i].receipt.stratum < 4 && ranked[i].receipt.class is MatchClass.TightFuzzy | MatchClass.LooseFuzzy { break i }
+        } else { std.num.min(ranked.len(), ROOT_EMOJI_AFTER) }
+        let unlearned: u64 = 0
+        for h in search_emojis(emojis, q_trim, usage, ctx.now_s, ROOT_EMOJI_SCAN) {
+            let e = emojis[h.emoji_idx]
+            if UsageStore.affinity_cb_and_latch(usage, e.usage_key, q_low, ctx.now_s).1 {
+                let cand = RankCandidate { mr: MatchReceipt { class: MatchClass.Exact, lexical_cb: 2500 }, prior_cb: 1050 }
+                if res_rank_candidate(ranked, usage, e.usage_key, q_low, cand, ctx) is .Some(rc) {
+                    res_insert_ranked(mut ranked, DisplayRow { rank_key: rc.rank_key, receipt: rc, ..row_from_emoji(e) }, limit)
+                    at = at + 1
+                }
+            } else if h.score >= EMOJI_SCORE_KW_PREFIX && unlearned < ROOT_EMOJI_MAX {
+                // Name and keyword matches only: fuzzy hits would put an emoji under most words.
+                let _ = (try ranked.insert(at, row_from_emoji(e))).ok()
+                at = at + 1
+                unlearned = unlearned + 1
+            }
         }
     }
     pinned_inline.truncate(limit)

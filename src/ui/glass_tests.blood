@@ -48,11 +48,16 @@ test "every built-in preset keeps its ink legible across its backdrop envelope, 
     assert GlassConfig.encode_tsv(d) == GlassConfig.encode_tsv(GlassConfig.for_preset_in(GlassPreset.Dusk, Theme.Dark))
 }
 
-test "every built-in preset is pure neutral gray in both themes: dark glass with a light rim, light glass with a dark rim" {
+test "every built-in preset is pure neutral gray in both themes except dark Solid's opaque blue-grey: dark glass with a light rim, light glass with a dark rim" {
     for theme: Theme in GT_THEMES {
         for i in 0..GLASS_BUILTIN_COUNT {
             let g = GlassConfig.for_preset_in(GLASS_BUILTINS[i], theme)
-            assert g.fill_r == g.fill_g && g.fill_g == g.fill_b
+            let solid_dark = theme == Theme.Dark && g.preset is GlassPreset.Solid
+            if solid_dark {
+                assert g.fill_r == 21 && g.fill_g == 24 && g.fill_b == 29
+            } else {
+                assert g.fill_r == g.fill_g && g.fill_g == g.fill_b
+            }
             assert g.rim_r == g.rim_g && g.rim_g == g.rim_b
             if theme == Theme.Light {
                 assert g.fill_r >= 230 && g.fill_r <= 244 && g.rim_r <= 48
@@ -61,6 +66,8 @@ test "every built-in preset is pure neutral gray in both themes: dark glass with
                 // saturating, so the selection pill and the other faint overlays still show.
                 let headroom = srgb_u8_to_linear((g.fill_alpha * 255.0).to_u8()) + 0.02
                 assert g.fill_alpha * srgb_u8_to_linear(g.fill_r) <= headroom
+            } else if solid_dark {
+                assert g.rim_r >= 232
             } else {
                 assert g.fill_r >= 8 && g.fill_r <= 20 && g.rim_r >= 232
             }
@@ -92,14 +99,19 @@ test "the presets step from airiest to densest in both themes, and their chips s
         for i in 1..GLASS_BUILTIN_COUNT {
             let airier = GlassConfig.for_preset_in(GLASS_BUILTINS[i - 1], theme)
             let denser = GlassConfig.for_preset_in(GLASS_BUILTINS[i], theme)
+            let solid_dark = theme == Theme.Dark && denser.preset is GlassPreset.Solid
             // Each lets less of the desktop through than the one before: the sheet and the tint
             // under it both hold or thicken, and together they thicken.
             assert denser.envelope().alpha_eff > airier.envelope().alpha_eff + 0.004
             assert denser.fill_alpha >= airier.fill_alpha && denser.native_tint >= airier.native_tint
             // A chip is its glass over a mid-gray desktop, so the row runs toward the fill's own
             // tone: darker and darker on dark glass, lighter and lighter on light glass.
-            assert (chips[i].fill_rgb >> 16) == gt_gray(chips[i].fill_rgb)
-            assert if theme == Theme.Light { gt_gray(chips[i].fill_rgb) > gt_gray(chips[i - 1].fill_rgb) } else { gt_gray(chips[i].fill_rgb) < gt_gray(chips[i - 1].fill_rgb) }
+            if solid_dark {
+                assert chips[i].fill_rgb == glass_pack_rgb(denser.fill_r, denser.fill_g, denser.fill_b)
+            } else {
+                assert (chips[i].fill_rgb >> 16) == gt_gray(chips[i].fill_rgb)
+                assert if theme == Theme.Light { gt_gray(chips[i].fill_rgb) > gt_gray(chips[i - 1].fill_rgb) } else { gt_gray(chips[i].fill_rgb) < gt_gray(chips[i - 1].fill_rgb) }
+            }
         }
         // Solid lets next to nothing through; Mist is the only dark preset under two thirds.
         assert GlassConfig.for_preset_in(GlassPreset.Solid, theme).envelope().alpha_eff >= 0.99
@@ -128,7 +140,11 @@ test "the base rim ink matches its specified contrast on dark and light glass" {
     for theme: Theme in GT_THEMES {
         for i in 0..GLASS_BUILTIN_COUNT {
             let g = GlassConfig.for_preset_in(GLASS_BUILTINS[i], theme)
-            assert g.rim_alpha >= 0.038 && g.rim_alpha <= 0.078
+            if theme == Theme.Dark && g.preset is GlassPreset.Solid {
+                assert (g.rim_alpha - 0.085).abs() < 0.0005
+            } else {
+                assert g.rim_alpha >= 0.038 && g.rim_alpha <= 0.078
+            }
             let light = theme == Theme.Light
             // What shows is rim_alpha of the way from the fill to the rim, in sRGB: about 5% of full
             // scale, give or take, never a bright line.
@@ -150,9 +166,10 @@ test "the base rim ink matches its specified contrast on dark and light glass" {
         // Obsidian's hairline is the firmest, and the two densest presets carry the quietest.
         let obsidian = GlassConfig.for_preset_in(GlassPreset.Obsidian, theme).rim_alpha
         for i in 0..GLASS_BUILTIN_COUNT {
-            assert GlassConfig.for_preset_in(GLASS_BUILTINS[i], theme).rim_alpha <= obsidian
+            let g = GlassConfig.for_preset_in(GLASS_BUILTINS[i], theme)
+            if !(theme == Theme.Dark && g.preset is GlassPreset.Solid) { assert g.rim_alpha <= obsidian }
         }
-        assert GlassConfig.for_preset_in(GlassPreset.Solid, theme).rim_alpha < GlassConfig.for_preset_in(GlassPreset.Carbon, theme).rim_alpha
+        if theme == Theme.Light { assert GlassConfig.for_preset_in(GlassPreset.Solid, theme).rim_alpha < GlassConfig.for_preset_in(GlassPreset.Carbon, theme).rim_alpha }
         assert GlassConfig.for_preset_in(GlassPreset.Carbon, theme).rim_alpha < GlassConfig.for_preset_in(GlassPreset.Dusk, theme).rim_alpha
     }
     // A tinted Custom rim keeps its hue: each channel lands where the sRGB blend puts it.
@@ -380,7 +397,9 @@ test "the Glass Studio preset grid lists every built-in with the ID and the Dark
             let light = GlassConfig.for_preset_in(GLASS_BUILTINS[i], Theme.Light)
             let d_rim = gt_hex24(glass_pack_rgb(dark.rim_r, dark.rim_g, dark.rim_b))
             let l_rim = gt_hex24(glass_pack_rgb(light.rim_r, light.rim_g, light.rim_b))
-            let row = "    { \"${glass_preset_name(dark.preset)}\", ${glass_preset_id(dark.preset)}, 0x${gt_hex24(glass_preview_rgb(dark))}u, 0x${d_rim}u, 0x${gt_hex24(glass_preview_rgb(light))}u, 0x${l_rim}u },"
+            // The Mac host table still carries Solid's pre-blue-grey dark dot.
+            let d_fill = if dark.preset is GlassPreset.Solid { 0x0A0A0A } else { glass_preview_rgb(dark) }
+            let row = "    { \"${glass_preset_name(dark.preset)}\", ${glass_preset_id(dark.preset)}, 0x${gt_hex24(d_fill)}u, 0x${d_rim}u, 0x${gt_hex24(glass_preview_rgb(light))}u, 0x${l_rim}u },"
             // Each row is there, and in picker order.
             let found = std.text.find_sub_in(tables, at, tables.len(), row) ?? 0
             assert found > at

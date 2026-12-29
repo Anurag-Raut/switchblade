@@ -4,6 +4,8 @@
 
 #define WM_SNAP_MAX        64u
 #define WM_SNAP_TIMEOUT_MS 1500
+// Hyprland stalls for about 30 ms while it copies the windows, so let the panel appear first.
+#define WM_SNAP_DELAY_MS   300
 #define WM_SNAP_DIR        "switchblade-windows"
 
 extern char **environ;
@@ -58,6 +60,7 @@ static void wm_snap_remove_old(const char *dir, const char *keep) {
 // Captures every window with grim into <runtime dir>/switchblade-windows/<generation>-<stableId>.png.
 static void *wm_snap_run(void *arg) {
     uint64_t host = (uint64_t)(uintptr_t)arg;
+    nanosleep(&(struct timespec){ .tv_nsec = WM_SNAP_DELAY_MS * 1000000L }, NULL);
     const char *rt = getenv("XDG_RUNTIME_DIR");
     char dir[256], gen[32], prefix[sizeof(g_wm_snap.prefix)] = { 0 };
     const size_t cap = 262144u;

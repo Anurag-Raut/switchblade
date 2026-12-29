@@ -55,6 +55,8 @@ priv fn app_handle_mode_nav(mut st: LauncherState, mut vs: LauncherViewState, ho
                     ClipEnterAction.Copy => RowActionKind.CopyResult
                 }
                 app_exec_clip_action(mut st, host, act, now_ns)
+            } else if (key == KEY_LEFT || key == KEY_RIGHT) && st.query.len() == 0 && !mods.cmd && !mods.shift && !mods.alt && !mods.ctrl {
+                app_step_clip_filter(mut st, mut vs, host, key == KEY_LEFT)
             } else {
                 app_step_list(mut st, mut vs, clip_list_viewport(st.input.clip_indices.len()), key, mods, now_ns)
             }

@@ -78,8 +78,7 @@ priv fn app_handle_tab(mut st: LauncherState, mut vs: LauncherViewState, host: H
         let to_disk = !storage_is_disk_path(st.storage.page.path)
         app_storage_switch_root(mut st, mut vs, host, to_disk, now_epoch_s())
     } else if st.mode is ViewMode.Clipboard {
-        st.input.clip_filter = if shift { clip_filter_prev(st.input.clip_filter) } else { clip_filter_next(st.input.clip_filter) }
-        app_refresh_results(mut st, mut vs, host)
+        app_step_clip_filter(mut st, mut vs, host, shift)
     } else if st.mode is ViewMode.Dictionary {
         app_dict_handle_key(mut st, host, KEY_TAB, KeyMods { shift }, now_ns)
     } else if st.mode is ViewMode.Settings {
@@ -87,6 +86,11 @@ priv fn app_handle_tab(mut st: LauncherState, mut vs: LauncherViewState, host: H
     } else if st.mode is ViewMode.Chat && app_ai_result_open(st) {
         app_ai_continue_in_chat(mut st, host, now_ns)
     }
+}
+
+priv fn app_step_clip_filter(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, back: bool) needs { AppServices, std.sys.Clock } {
+    st.input.clip_filter = if back { clip_filter_prev(st.input.clip_filter) } else { clip_filter_next(st.input.clip_filter) }
+    app_refresh_results(mut st, mut vs, host)
 }
 
 priv fn app_expand_focused_root(mut st: LauncherState) {

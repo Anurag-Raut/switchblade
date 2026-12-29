@@ -347,6 +347,10 @@ priv fn build_root_rows(
     build_root_rows_borrowed(cat, idx, cmds, emojis, quicklinks, snippets, scripts, procs, ctx.panes, ctx.oc_sessions, ctx.exts, RateTable.offline(), usage, overrides, query, scope, ctx)
 }
 
+/// A plain Root search lists up to `ROOT_EMOJI_MAX` emojis after its `ROOT_EMOJI_AFTER` best rows.
+priv const ROOT_EMOJI_MAX: u64 = 4
+priv const ROOT_EMOJI_AFTER: u64 = 3
+
 priv fn build_root_rows_borrowed(
     cat: CatalogIndex, idx: SearchIndex, cmds: Vec<SystemCmd>, emojis: Vec<EmojiEntry>,
     quicklinks: Vec<Quicklink>, snippets: Vec<Snippet>, scripts: Vec<ScriptCmd>, procs: Vec<ProcessEntry>,
@@ -599,6 +603,15 @@ priv fn build_root_rows_borrowed(
     for pi: u64 in 0..pinned_inline.len() {
         if pinned_inline[pi].rank_key == 0 {
             pinned_inline[pi].rank_key = pack_rank_key(7, 50000, 5000, 0, 10000 - pi)
+        }
+    }
+    if scope is SearchScope.Root && !has_inline_answer && q_trim.len() >= 3 {
+        let at = std.num.min(ranked.len(), ROOT_EMOJI_AFTER)
+        for h in search_emojis(emojis, q_trim, usage, ctx.now_s, ROOT_EMOJI_MAX) {
+            // Name and keyword matches only: fuzzy hits would put an emoji under most words.
+            if h.score < EMOJI_SCORE_KW_PREFIX { break () }
+            let _ = (try ranked.insert(at, row_from_emoji(emojis[h.emoji_idx]))).ok()
+            at = at + 1
         }
     }
     pinned_inline.truncate(limit)

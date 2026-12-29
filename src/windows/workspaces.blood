@@ -167,15 +167,19 @@ priv fn app_workspace_click(mut st: LauncherState, host: HostHandle, px: f32, py
 priv fn workspace_emit_window(mut vs: LauncherViewState, w: WindowsState, win: OpenWindow, map: ui.Rect, clip: ui.Rect) {
     let r = workspace_window_rect(map, win.place)
     if r.w < 4.0 || r.h < 4.0 { return () }
+    // The icon stands in until the picture is decoded; cubed, it stays hidden behind a fading picture.
+    let fade = vs.fade
+    vs.fade = fade * fade * fade
     view_fill(mut vs, r, clip, 3.0, view_glass_themed(vs.th, GlassTone.ControlLit))
+    let s = std.num.min(std.num.min(r.w, r.h) * 0.5, 22.0)
+    view_emit_icon(mut vs, ui.Rect { x: r.x + (r.w - s) * 0.5, y: r.y + (r.h - s) * 0.5, w: s, h: s }, clip, win.app_path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
+    vs.fade = fade
     // The replaced snapshot stays underneath until the new one is decoded, so a refresh never flashes.
     if win.stable_id.len() > 0 {
         for prefix in [w.snap_prev.clone(), w.snap_prefix.clone()] {
             if prefix.len() > 0 { view_emit_icon(mut vs, r, clip, "$prefix${win.stable_id}.png", ICON_THUMB, 0, 3.0, IconTint.Native) }
         }
     }
-    let s = std.num.min(std.num.min(r.w, r.h) * 0.5, 22.0)
-    view_emit_icon(mut vs, ui.Rect { x: r.x + (r.w - s) * 0.5, y: r.y + (r.h - s) * 0.5, w: s, h: s }, clip, win.app_path, ICON_FILE_PATH, 0, 0.0, IconTint.Native)
 }
 
 priv fn workspace_emit_tile(mut vs: LauncherViewState, w: WindowsState, i: u64, tile: ui.Rect, selected: bool, actions_open: bool, clip: ui.Rect) {
@@ -184,7 +188,8 @@ priv fn workspace_emit_tile(mut vs: LauncherViewState, w: WindowsState, i: u64, 
     let map = workspace_map_rect(tile)
     let ixs = workspace_window_ixs(w, i + 1)
     let rim = if active { vs.th.ink_color(Ink.Accent, State.Rest, 0.75) } else { view_glass_themed(vs.th, GlassTone.Hairline) }
-    view_box(mut vs, map.inset(-1.0), clip, 6.0, RULE_W, view_glass_themed(vs.th, GlassTone.Card), rim)
+    let fill = view_glass_themed(vs.th, if ixs.len() > 0 { GlassTone.Card } else { GlassTone.Tile })
+    view_box(mut vs, map.inset(-1.0), clip, 6.0, RULE_W, fill, rim)
     for k: u64 in 0..ixs.len() {
         let win = w.items[ixs[ixs.len() - 1 - k]]
         if !win.hidden_app { workspace_emit_window(mut vs, w, win, map, clip) }
@@ -202,14 +207,18 @@ priv fn workspace_emit_tile(mut vs: LauncherViewState, w: WindowsState, i: u64, 
 /// Spring between the start screen (1) and results (0): `(progress, moving)`.
 priv fn view_drive_workspace_home(mut vs: LauncherViewState, home: bool, t_ns: u64) -> (f32, bool) {
     let target: f32 = if home { 1.0 } else { 0.0 }
-    if vs.frame_snap { return (target, false) }
-    let (p, moving) = Tracks.drive(mut vs.fx, id_of(WORKSPACE_HOME_TRACK_ID), TrackProp.Alpha, WORKSPACE_HOME_SPRING, target, target, t_ns.to_f64() / 1000000000.0, 0.004)
-    (clamp_unit(p), moving)
+    if vs.frame_snap || vs.home_p < 0.0 {
+        vs.home_p = target
+        return (target, false)
+    }
+    let (p, moving) = Tracks.drive(mut vs.fx, id_of(WORKSPACE_HOME_TRACK_ID), TrackProp.Alpha, WORKSPACE_HOME_SPRING, vs.home_p, target, t_ns.to_f64() / 1000000000.0, 0.004)
+    vs.home_p = clamp_unit(p)
+    (vs.home_p, moving)
 }
 
 /// Draw the grid at transition progress `p`; true while the selection is still gliding.
 priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, glass: GlassConfig, p: f32, actions_open: bool, clip: ui.Rect, t_ns: u64) -> bool {
-    let alpha = clamp_unit((p - 0.25) / 0.75)
+    let alpha = if workspace_home(st) { p } else { clamp_unit((p - 0.25) / 0.75) }
     if alpha <= 0.01 { return false }
     let base_fade = vs.fade
     vs.fade = base_fade * alpha
@@ -218,14 +227,15 @@ priv fn view_emit_workspace_home(mut vs: LauncherViewState, st: LauncherState, g
     let target = workspace_tile_rect(w.tile)
     let sel = target
     let moving = false
-    if !vs.frame_snap {
+    if !vs.frame_snap && vs.home_sel is .Some(from) {
         let t_s = t_ns.to_f64() / 1000000000.0
         let id = id_of(WORKSPACE_SEL_TRACK_ID)
-        let (x, mx) = Tracks.drive(mut vs.fx, id, TrackProp.SheetY, WORKSPACE_SEL_SPRING, target.x, target.x, t_s, 0.05)
-        let (y, my) = Tracks.drive(mut vs.fx, id, TrackProp.PosY, WORKSPACE_SEL_SPRING, target.y, target.y, t_s, 0.05)
+        let (x, mx) = Tracks.drive(mut vs.fx, id, TrackProp.SheetY, WORKSPACE_SEL_SPRING, from.x, target.x, t_s, 0.05)
+        let (y, my) = Tracks.drive(mut vs.fx, id, TrackProp.PosY, WORKSPACE_SEL_SPRING, from.y, target.y, t_s, 0.05)
         sel = ui.Rect { x, y, ..target }
         moving = mx || my
     }
+    vs.home_sel = .Some(sel)
     view_emit_selection_surface(mut vs, glass, sel.offset(0.0, dy), RADIUS_INNER, clip)
     for i: u64 in 0..WORKSPACE_COUNT {
         workspace_emit_tile(mut vs, w, i, workspace_tile_rect(i).offset(0.0, dy), i == w.tile, actions_open, clip)

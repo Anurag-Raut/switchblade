@@ -99,6 +99,9 @@ pub struct LauncherViewState {
     pub frame_snap: bool = false
     pub mode_fade_p: f32 = 1.0
     pub mode_fade_dir: f32 = 0.0
+    /// Start screen progress, and the tile its selection springs from (none snaps to the target).
+    pub home_p: f32 = -1.0
+    pub home_sel: Option<ui.Rect> = .None
 }
 
 /// Per-frame rendering options bundled to keep call sites self-documenting.
@@ -272,6 +275,8 @@ pub fn LauncherViewState.settle_motion(mut vs: LauncherViewState) {
     vs.panel_h_seg = segment_rest(vs.panel_h)
     vs.mode_fade_p = 1.0
     vs.mode_fade_dir = 0.0
+    vs.home_p = -1.0
+    vs.home_sel = .None
 }
 
 priv const MODE_FADE_TRACK_ID: u64 = 2003

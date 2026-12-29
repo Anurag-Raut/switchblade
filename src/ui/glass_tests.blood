@@ -397,9 +397,7 @@ test "the Glass Studio preset grid lists every built-in with the ID and the Dark
             let light = GlassConfig.for_preset_in(GLASS_BUILTINS[i], Theme.Light)
             let d_rim = gt_hex24(glass_pack_rgb(dark.rim_r, dark.rim_g, dark.rim_b))
             let l_rim = gt_hex24(glass_pack_rgb(light.rim_r, light.rim_g, light.rim_b))
-            // The Mac host table still carries Solid's pre-blue-grey dark dot.
-            let d_fill = if dark.preset is GlassPreset.Solid { 0x0A0A0A } else { glass_preview_rgb(dark) }
-            let row = "    { \"${glass_preset_name(dark.preset)}\", ${glass_preset_id(dark.preset)}, 0x${gt_hex24(d_fill)}u, 0x${d_rim}u, 0x${gt_hex24(glass_preview_rgb(light))}u, 0x${l_rim}u },"
+            let row = "    { \"${glass_preset_name(dark.preset)}\", ${glass_preset_id(dark.preset)}, 0x${gt_hex24(glass_preview_rgb(dark))}u, 0x${d_rim}u, 0x${gt_hex24(glass_preview_rgb(light))}u, 0x${l_rim}u },"
             // Each row is there, and in picker order.
             let found = std.text.find_sub_in(tables, at, tables.len(), row) ?? 0
             assert found > at
